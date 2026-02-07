@@ -1,0 +1,321 @@
+html {
+    font-family:
+        -apple-system, BlinkMacSystemFont, "avenir next", avenir,
+        "helvetica neue", helvetica, ubuntu, roboto, noto, "segoe ui", arial,
+        sans-serif;
+    font-size: 16px;
+    line-height: 1.4;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+}
+
+body {
+    font-variant-ligatures: common-ligatures;
+    font-feature-settings: "liga";
+    background: #ffffff;
+    color: #000000;
+    word-wrap: break-word;
+    margin: 0 auto;
+    max-width: 100%;
+}
+
+body.position-left {
+    padding-left: calc(1.5rem + 224px);
+}
+
+body.position-left .navigation-container {
+    left: 0;
+}
+
+.navigation-container {
+    position: fixed;
+    top: 0;
+    width: 224px;
+    height: 100vh;
+    padding: 1.5rem;
+}
+
+.navigation a.index-link {
+    font-weight: 600;
+    flex-shrink: 0;
+    flex-grow: 0;
+}
+
+.navigation a {
+    display: block;
+    text-indent: calc(1.5 * -0.5rem);
+    padding-left: calc(1.5 * 0.5rem);
+    color: inherit;
+    text-decoration: none;
+    transition: color 0.1s;
+}
+
+.navigation a:hover,
+.navigation a:focus,
+.navigation a.light {
+    color: rgba(0, 0, 0, 0.5);
+}
+
+.navigation a.light:hover {
+    opacity: 0.85;
+}
+
+.entry {
+    display: flex;
+    min-height: 100vh;
+}
+
+.entry .contents {
+    padding: 1.5rem;
+    margin: 0;
+}
+
+.entry h1 {
+    font-size: 2em;
+    margin: 0em 0 1.5rem;
+}
+
+.entry p {
+    margin: 1.3em 0;
+}
+
+.entry a {
+    color: inherit;
+}
+
+.entry a:hover {
+    color: rgba(0, 0, 0, 0.5);
+}
+
+.posts {
+    display: flex;
+    flex-wrap: wrap;
+    padding: calc(1.5rem * 2 / 3);
+}
+
+.post {
+    margin: calc(1.5rem * 1 / 3);
+    position: relative;
+    text-decoration: none;
+    color: inherit;
+}
+
+.post.photo {
+    cursor: zoom-in;
+}
+
+.post.photo .title {
+    font-size: 0.875em;
+    text-align: left;
+    display: block;
+    margin: calc(1.5rem / 4) 0 calc(1.5rem / 2);
+}
+
+.post:hover {
+    opacity: 0.93;
+}
+
+.post:active {
+    opacity: 0.87;
+}
+
+.post i {
+    display: block;
+}
+
+.post img {
+    position: absolute;
+    top: 0;
+    width: 100%;
+    vertical-align: bottom;
+}
+
+/* Blog post list */
+.blog-list {
+    padding: 1.5rem;
+}
+
+.blog-entry {
+    margin-bottom: 2rem;
+}
+
+.blog-entry h2 {
+    font-size: 1.4em;
+    margin: 0 0 0.25rem;
+}
+
+.blog-entry h2 a {
+    color: inherit;
+    text-decoration: none;
+    transition: color 0.1s;
+}
+
+.blog-entry h2 a:hover {
+    color: rgba(0, 0, 0, 0.5);
+}
+
+.blog-entry .meta {
+    color: rgba(0, 0, 0, 0.4);
+    font-size: 0.875em;
+    margin: 0 0 0.5rem;
+}
+
+.blog-entry .excerpt {
+    margin: 0.5em 0;
+}
+
+.blog-entry .read-more {
+    color: inherit;
+    text-decoration: none;
+    transition: color 0.1s;
+}
+
+.blog-entry .read-more:hover {
+    color: rgba(0, 0, 0, 0.5);
+}
+
+/* Blog post detail */
+.entry .post-content {
+    line-height: 1.7;
+}
+
+.entry .post-content img {
+    max-width: 100%;
+    height: auto;
+}
+
+.entry .featured-image {
+    max-width: 100%;
+    height: auto;
+    margin: 1rem 0;
+}
+
+.entry .back-link {
+    display: inline-block;
+    margin-bottom: 1rem;
+    color: inherit;
+    text-decoration: none;
+    transition: color 0.1s;
+}
+
+.entry .back-link:hover {
+    color: rgba(0, 0, 0, 0.5);
+}
+
+/* Album grid on gallery page */
+.album-grid {
+    padding: 1.5rem;
+}
+
+.album-item {
+    margin-bottom: 2rem;
+}
+
+.album-item a {
+    color: inherit;
+    text-decoration: none;
+    transition: color 0.1s;
+}
+
+.album-item a:hover {
+    color: rgba(0, 0, 0, 0.5);
+}
+
+.album-item h2 {
+    font-size: 1.4em;
+    margin: 0 0 0.25rem;
+}
+
+.album-item .meta {
+    color: rgba(0, 0, 0, 0.4);
+    font-size: 0.875em;
+}
+
+.album-item .cover {
+    max-width: 100%;
+    height: auto;
+    margin-top: 0.5rem;
+}
+
+input[name="toggle"] {
+    display: none;
+}
+
+label[for="toggle"] {
+    line-height: 0.333;
+    cursor: pointer;
+    display: block;
+    float: right;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    -khtml-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+}
+
+@media screen and (min-width: 800px) {
+    label[for="toggle"] {
+        display: none;
+    }
+}
+
+@media screen and (max-width: 800px) {
+    .navigation {
+        max-width: 100%;
+        flex-grow: 1;
+    }
+
+    body {
+        padding-top: 4rem;
+    }
+
+    body.position-left {
+        padding-left: 0;
+    }
+
+    body.position-right {
+        padding-right: 0;
+    }
+
+    .navigation-container {
+        width: 100%;
+        height: auto;
+        display: flex;
+        box-sizing: border-box;
+        z-index: 1;
+        background: #ffffff;
+    }
+
+    .navigation {
+        height: 2rem;
+    }
+
+    input[name="toggle"]:checked + .navigation {
+        min-height: 100vh;
+    }
+
+    input[name="toggle"] + .navigation > *:not(.index-link) {
+        display: none;
+    }
+
+    input[name="toggle"]:checked + .navigation > *:not(.index-link) {
+        display: block;
+    }
+
+    .posts {
+        padding: 0 1.35rem;
+    }
+
+    .post {
+        margin: 1rem 0.65rem;
+    }
+
+    .entry {
+        padding: 0 0;
+    }
+
+    .nav:last-of-type > a:first-of-type {
+        visibility: hidden;
+    }
+}

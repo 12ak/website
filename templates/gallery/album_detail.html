@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}{{ album.title }}{% endblock %}
+
+{% block content %}
+<div class="entry align-left">
+    <div class="contents">
+        <a href="{% url 'gallery:album_list' %}" class="back-link">&larr; All Albums</a>
+        <h1>{{ album.title }}</h1>
+        {% if album.description %}
+        <p>{{ album.description }}</p>
+        {% endif %}
+    </div>
+</div>
+
+{% if photos %}
+<div class="posts">
+    {% for photo in photos %}
+    <a class="post photo" href="{{ photo.image.url }}" style="max-width:800px;max-height:1200px;width:calc(800px*400/1200);flex-grow:calc(800*400/1200)">
+        <i style="padding-bottom:150%"></i>
+        <img src="{{ photo.image.url }}" alt="{{ photo.title|default:photo }}">
+        {% if photo.title %}
+        <span class="title">{{ photo.title }}</span>
+        {% endif %}
+    </a>
+    {% endfor %}
+</div>
+{% else %}
+<div class="entry align-left">
+    <div class="contents">
+        <p>No photos in this album yet.</p>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

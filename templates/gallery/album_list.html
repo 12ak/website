@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Gallery{% endblock %}
+
+{% block content %}
+{% if albums %}
+<div class="album-grid">
+    {% for album in albums %}
+    <div class="album-item">
+        <h2><a href="{% url 'gallery:album_detail' album.slug %}">{{ album.title }}</a></h2>
+        <p class="meta">{{ album.photos.count }} photo{{ album.photos.count|pluralize }}</p>
+        {% if album.cover_image %}
+        <a href="{% url 'gallery:album_detail' album.slug %}">
+            <img src="{{ album.cover_image.url }}" alt="{{ album.title }}" class="cover">
+        </a>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="entry align-left">
+    <div class="contents">
+        <h1>Gallery</h1>
+        <p>No albums yet.</p>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,35 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width" />
+        <title>{% block title %}Luke Blackman{% endblock %}</title>
+        <link rel="stylesheet" href="{% static 'css/style.css' %}" />
+    </head>
+    <body class="position-left">
+        <div class="navigation-container align-left">
+            <input type="checkbox" name="toggle" id="toggle" />
+
+            <div class="navigation">
+                <a href="{% url 'home' %}" class="index-link">Luke Blackman</a>
+
+                <br />
+
+                <div class="menu">
+                    <a href="{% url 'home' %}">Home</a>
+                    <a href="{% url 'gallery:album_list' %}">Gallery</a>
+                    <a href="{% url 'blog:post_list' %}">Blog</a>
+                    <a href="{% url 'about' %}">About</a>
+                    <a href="{% url 'contact' %}">Contact</a>
+                </div>
+            </div>
+
+            <label for="toggle">&mdash;<br />&mdash;<br />&mdash;</label>
+        </div>
+
+        <div id="main-content" style="max-width: 1200px">
+            {% block content %}{% endblock %}
+        </div>
+    </body>
+</html>

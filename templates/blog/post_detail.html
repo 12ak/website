@@ -1,0 +1,47 @@
+{% extends "base.html" %} {% block title %}{{ post.title }}{% endblock %} {%
+block content %}
+<div class="entry align-left">
+    <div class="contents">
+        <a href="{% url 'blog:post_list' %}" class="back-link"
+            >&larr; All Posts</a
+        >
+        <h1>{{ post.title }}</h1>
+        <p class="meta" style="color: rgba(0, 0, 0, 0.4); font-size: 0.875em">
+            {{ post.created_at|date:"F j, Y" }}
+        </p>
+
+        {% if post.featured_image %}
+        <img
+            src="{{ post.featured_image.url }}"
+            alt="{{ post.title }}"
+            class="featured-image"
+        />
+        {% endif %} {% if post.tags.all %}
+        <p class="tags">
+            {% for tag in post.tags.all %}
+            <a href="{% url 'blog:posts_by_tag' tag.slug %}" class="tag"
+                >{{ tag.name }}</a
+            >{% if not forloop.last %} {% endif %} {% endfor %}
+        </p>
+        {% endif %}
+
+        <div class="post-content">{{ post.content|linebreaks }}</div>
+
+        {% if post.images.all %}
+        <div class="post-images">
+            {% for img in post.images.all %}
+            <figure>
+                <img
+                    src="{{ img.image.url }}"
+                    alt="{{ img.alt_text|default:post.title }}"
+                />
+                {% if img.caption %}
+                <figcaption>{{ img.caption }}</figcaption>
+                {% endif %}
+            </figure>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
