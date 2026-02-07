@@ -1,15 +1,18 @@
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, render
 
 from blog.models import Post
 from gallery.models import Photo
+from pages.models import Page
 
 
 def about(request):
-    return render(request, "about.html")
+    page = get_object_or_404(Page, slug="about")
+    return render(request, "about.html", {"page": page})
 
 
 def contact(request):
-    return render(request, "contact.html")
+    page = get_object_or_404(Page, slug="contact")
+    return render(request, "contact.html", {"page": page})
 
 
 def home(request):

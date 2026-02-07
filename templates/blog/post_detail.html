@@ -1,10 +1,9 @@
-{% extends "base.html" %} {% block title %}{{ post.title }}{% endblock %} {%
-block content %}
+{% extends "base.html" %}
+{% block title %}{{ post.title }}{% endblock %}
+{% block content %}
 <div class="entry align-left">
     <div class="contents">
-        <a href="{% url 'blog:post_list' %}" class="back-link"
-            >&larr; All Posts</a
-        >
+        <a href="{% url 'blog:post_list' %}" class="back-link">&larr; All Posts</a>
         <h1>{{ post.title }}</h1>
         <p class="meta" style="color: rgba(0, 0, 0, 0.4); font-size: 0.875em">
             {{ post.created_at|date:"F j, Y" }}
@@ -16,12 +15,12 @@ block content %}
             alt="{{ post.title }}"
             class="featured-image"
         />
-        {% endif %} {% if post.tags.all %}
+        {% endif %}
+        {% if post.tags.all %}
         <p class="tags">
             {% for tag in post.tags.all %}
-            <a href="{% url 'blog:posts_by_tag' tag.slug %}" class="tag"
-                >{{ tag.name }}</a
-            >{% if not forloop.last %} {% endif %} {% endfor %}
+            <a href="{% url 'blog:posts_by_tag' tag.slug %}" class="tag">{{ tag.name }}</a>{% if not forloop.last %} {% endif %}
+            {% endfor %}
         </p>
         {% endif %}
 

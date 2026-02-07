@@ -1,12 +1,10 @@
 {% extends "base.html" %}
-
-{% block title %}Contact{% endblock %}
-
+{% block title %}{{ page.title }}{% endblock %}
 {% block content %}
 <div class="entry align-left">
     <div class="contents">
-        <h1>Contact</h1>
-        <p>contact at lukeblackman _ com</p>
+        <h1>{{ page.title }}</h1>
+        {{ page.content|linebreaks }}
     </div>
 </div>
 {% endblock %}

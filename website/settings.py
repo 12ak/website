@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     "django_distill",
     "gallery",
     "blog",
+    "pages",
 ]
 
 MIDDLEWARE = [
