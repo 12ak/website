@@ -17,9 +17,7 @@ def album_list(request: HttpRequest) -> HttpResponse:
     paginator = Paginator(albums, ALBUMS_PER_PAGE)
     page_number = request.GET.get("page")
     page_obj = paginator.get_page(page_number)
-    return render(
-        request, "gallery/album_list.html", {"page_obj": page_obj, "albums": page_obj}
-    )
+    return render(request, "gallery/album_list.html", {"page_obj": page_obj})
 
 
 def album_detail(request: HttpRequest, slug: str) -> HttpResponse:

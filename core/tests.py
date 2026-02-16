@@ -1,6 +1,11 @@
+from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 
 from blog.models import Post
+
+from .models import SiteSettings
+from .validators import validate_image_extension
 
 
 class SlugMixinTest(TestCase):
@@ -69,3 +74,105 @@ class TimeStampedModelTest(TestCase):
         # Refresh from database to get actual stored value
         post.refresh_from_db()
         self.assertGreaterEqual(post.updated_at, original_updated_at)
+
+
+class SiteSettingsTest(TestCase):
+    """Tests for SiteSettings singleton model."""
+
+    def setUp(self) -> None:
+        cache.clear()
+
+    def tearDown(self) -> None:
+        cache.clear()
+
+    def test_load_creates_default_settings(self) -> None:
+        """SiteSettings.load() should create default settings if none exist."""
+        SiteSettings.objects.all().delete()
+        settings = SiteSettings.load()
+        self.assertIsNotNone(settings)
+        self.assertTrue(settings.blog_enabled)
+
+    def test_load_returns_existing_settings(self) -> None:
+        """SiteSettings.load() should return existing settings."""
+        SiteSettings.objects.all().delete()
+        SiteSettings.objects.create(pk=1, blog_enabled=False)
+        settings = SiteSettings.load()
+        self.assertFalse(settings.blog_enabled)
+
+    def test_singleton_enforcement(self) -> None:
+        """Only one SiteSettings instance should exist."""
+        SiteSettings.objects.all().delete()
+        settings1 = SiteSettings(blog_enabled=True)
+        settings1.save()
+        settings2 = SiteSettings(blog_enabled=False)
+        settings2.save()
+
+        self.assertEqual(SiteSettings.objects.count(), 1)
+        self.assertFalse(SiteSettings.objects.first().blog_enabled)
+
+    def test_save_clears_cache(self) -> None:
+        """Saving settings should clear the cache."""
+        settings = SiteSettings.load()
+        cache.set("site_settings", settings)
+        self.assertIsNotNone(cache.get("site_settings"))
+
+        settings.blog_enabled = False
+        settings.save()
+        self.assertIsNone(cache.get("site_settings"))
+
+    def test_load_uses_cache(self) -> None:
+        """SiteSettings.load() should use cached value."""
+        settings = SiteSettings.load()
+        settings.blog_enabled = True
+        settings.save()
+        cache.clear()
+
+        # Load once to populate cache
+        SiteSettings.load()
+
+        # Modify database directly
+        SiteSettings.objects.filter(pk=1).update(blog_enabled=False)
+
+        # Load should return cached value (still True)
+        cached_settings = SiteSettings.load()
+        self.assertTrue(cached_settings.blog_enabled)
+
+    def test_str_representation(self) -> None:
+        """SiteSettings should have correct string representation."""
+        settings = SiteSettings.load()
+        self.assertEqual(str(settings), "Site Settings")
+
+
+class MockFile:
+    """Mock file object for testing validators."""
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+
+class ImageExtensionValidatorTest(TestCase):
+    """Tests for the image extension validator."""
+
+    def test_valid_extensions(self) -> None:
+        """Valid image extensions should pass validation."""
+        valid_files = ["image.jpg", "photo.jpeg", "pic.png", "anim.gif", "modern.webp"]
+        for filename in valid_files:
+            try:
+                validate_image_extension(MockFile(filename))
+            except ValidationError:
+                self.fail(f"Validation failed for valid extension: {filename}")
+
+    def test_invalid_extensions(self) -> None:
+        """Invalid extensions should raise ValidationError."""
+        invalid_files = ["doc.pdf", "script.js", "style.css", "data.txt"]
+        for filename in invalid_files:
+            with self.assertRaises(ValidationError):
+                validate_image_extension(MockFile(filename))
+
+    def test_case_insensitive(self) -> None:
+        """Validator should be case-insensitive."""
+        try:
+            validate_image_extension(MockFile("image.JPG"))
+            validate_image_extension(MockFile("image.PNG"))
+        except ValidationError:
+            self.fail("Validation failed for uppercase extension")

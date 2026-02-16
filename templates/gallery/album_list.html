@@ -4,9 +4,9 @@
 {% block meta_description %}Photo gallery and albums by Luke Blackman.{% endblock %}
 
 {% block content %}
-{% if albums %}
+{% if page_obj %}
 <div class="album-grid">
-    {% for album in albums %}
+    {% for album in page_obj %}
     <div class="album-item">
         <h2><a href="{% url 'gallery:album_detail' album.slug %}">{{ album.title }}</a></h2>
         <p class="meta">{{ album.photo_count }} photo{{ album.photo_count|pluralize }}</p>
