@@ -5,19 +5,20 @@ from django.urls import include, path
 from django_distill import distill_path
 
 from . import views
-
-
-def get_home():
-    return None
-
+from .distill import get_all_pages
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     distill_path("", views.home, name="home"),
-    distill_path("about/", views.about, name="about"),
-    distill_path("contact/", views.contact, name="contact"),
     path("gallery/", include("gallery.urls")),
     path("blog/", include("blog.urls")),
+    # Page detail must come LAST as it catches all /<slug>/ patterns
+    distill_path(
+        "<slug:slug>/",
+        views.page_detail,
+        name="page_detail",
+        distill_func=get_all_pages,
+    ),
 ]
 
 if settings.DEBUG:

@@ -1,5 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Blog{% endblock %}
+
+{% block title %}{% if tag %}Posts tagged "{{ tag.name }}" - {% endif %}Blog - Luke Blackman{% endblock %}
+{% block meta_description %}{% if tag %}Blog posts tagged "{{ tag.name }}" by Luke Blackman.{% else %}Blog posts by Luke Blackman.{% endif %}{% endblock %}
+
 {% block content %}
 <div class="entry align-left">
     <div class="contents">
@@ -11,25 +14,9 @@
         {% endif %}
         {% if posts %}
         {% for post in posts %}
-        <div class="blog-entry">
-            <h2>
-                <a href="{% url 'blog:post_detail' post.slug %}">{{ post.title }}</a>
-            </h2>
-            <p class="meta">{{ post.created_at|date:"F j, Y" }}</p>
-            {% if post.tags.all %}
-            <p class="tags">
-                {% for t in post.tags.all %}
-                <a href="{% url 'blog:posts_by_tag' t.slug %}" class="tag">{{ t.name }}</a>{% if not forloop.last %} {% endif %}
-                {% endfor %}
-            </p>
-            {% endif %}
-            {% if post.excerpt %}
-            <p class="excerpt">{{ post.excerpt }}</p>
-            {% else %}
-            <p class="excerpt">{{ post.content|truncatewords:100 }}</p>
-            {% endif %}
-        </div>
+        {% include "blog/_post_card.html" with post=post show_tags=True %}
         {% endfor %}
+        {% include "includes/_pagination.html" %}
         {% else %}
         <p>No posts yet.</p>
         {% endif %}

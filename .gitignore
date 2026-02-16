@@ -6,3 +6,4 @@ media/
 dist/
 staticfiles/
 .DS_Store
+.env

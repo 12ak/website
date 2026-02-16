@@ -1,5 +1,12 @@
 {% extends "base.html" %}
-{% block title %}{{ post.title }}{% endblock %}
+
+{% block title %}{{ post.title }} - Blog - Luke Blackman{% endblock %}
+{% block meta_description %}{{ post.excerpt|default:post.content|truncatewords:30 }}{% endblock %}
+{% block og_type %}article{% endblock %}
+{% block og_title %}{{ post.title }}{% endblock %}
+{% block og_description %}{{ post.excerpt|default:post.content|truncatewords:30 }}{% endblock %}
+{% block og_image %}{% if post.featured_image %}<meta property="og:image" content="{{ post.featured_image.url }}" />{% endif %}{% endblock %}
+
 {% block content %}
 <div class="entry align-left">
     <div class="contents">
@@ -14,6 +21,8 @@
             src="{{ post.featured_image.url }}"
             alt="{{ post.title }}"
             class="featured-image"
+            loading="lazy"
+            decoding="async"
         />
         {% endif %}
         {% if post.tags.all %}
@@ -33,6 +42,8 @@
                 <img
                     src="{{ img.image.url }}"
                     alt="{{ img.alt_text|default:post.title }}"
+                    loading="lazy"
+                    decoding="async"
                 />
                 {% if img.caption %}
                 <figcaption>{{ img.caption }}</figcaption>

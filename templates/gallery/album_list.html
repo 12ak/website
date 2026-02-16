@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
-{% block title %}Gallery{% endblock %}
+{% block title %}Gallery - Luke Blackman{% endblock %}
+{% block meta_description %}Photo gallery and albums by Luke Blackman.{% endblock %}
 
 {% block content %}
 {% if albums %}
@@ -8,15 +9,16 @@
     {% for album in albums %}
     <div class="album-item">
         <h2><a href="{% url 'gallery:album_detail' album.slug %}">{{ album.title }}</a></h2>
-        <p class="meta">{{ album.photos.count }} photo{{ album.photos.count|pluralize }}</p>
+        <p class="meta">{{ album.photo_count }} photo{{ album.photo_count|pluralize }}</p>
         {% if album.cover_image %}
         <a href="{% url 'gallery:album_detail' album.slug %}">
-            <img src="{{ album.cover_image.url }}" alt="{{ album.title }}" class="cover">
+            <img src="{{ album.cover_image.url }}" alt="{{ album.title }}" class="cover" loading="lazy" decoding="async">
         </a>
         {% endif %}
     </div>
     {% endfor %}
 </div>
+{% include "includes/_pagination.html" %}
 {% else %}
 <div class="entry align-left">
     <div class="contents">

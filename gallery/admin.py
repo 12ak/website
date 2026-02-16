@@ -6,11 +6,13 @@ from .models import Album, Photo
 class PhotoInline(admin.TabularInline):
     model = Photo
     extra = 3
+    fields = ["image", "title", "caption", "order"]
 
 
 @admin.register(Album)
 class AlbumAdmin(admin.ModelAdmin):
-    list_display = ["title", "created_at", "photo_count"]
+    list_display = ["title", "published", "created_at", "photo_count"]
+    list_filter = ["published"]
     prepopulated_fields = {"slug": ("title",)}
     inlines = [PhotoInline]
 
@@ -20,5 +22,6 @@ class AlbumAdmin(admin.ModelAdmin):
 
 @admin.register(Photo)
 class PhotoAdmin(admin.ModelAdmin):
-    list_display = ["__str__", "album", "uploaded_at"]
+    list_display = ["__str__", "album", "order", "uploaded_at"]
     list_filter = ["album"]
+    list_editable = ["order"]

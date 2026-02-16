@@ -1,0 +1,3 @@
+# For development, use: pip install -r requirements/dev.txt
+# This file is kept for backwards compatibility
+-r requirements/base.txt

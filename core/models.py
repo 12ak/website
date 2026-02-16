@@ -1,0 +1,42 @@
+from typing import Any
+
+from django.db import models
+from django.utils.text import slugify
+
+
+class TimeStampedModel(models.Model):
+    """Abstract base model with created_at and updated_at timestamps."""
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        abstract = True
+
+
+class SlugMixin(models.Model):
+    """Abstract mixin that auto-generates a slug from get_slug_source().
+
+    Handles duplicate slugs by appending a numeric suffix (e.g., 'my-post-2').
+    """
+
+    slug = models.SlugField(max_length=200, unique=True, blank=True, db_index=True)
+
+    class Meta:
+        abstract = True
+
+    def get_slug_source(self) -> str:
+        """Override this method to return the field value to slugify."""
+        raise NotImplementedError("Subclasses must implement get_slug_source()")
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self.slug:
+            base_slug = slugify(self.get_slug_source())
+            slug = base_slug
+            counter = 1
+            # Check for existing slugs and add counter suffix if needed
+            while self.__class__.objects.filter(slug=slug).exclude(pk=self.pk).exists():
+                counter += 1
+                slug = f"{base_slug}-{counter}"
+            self.slug = slug
+        super().save(*args, **kwargs)

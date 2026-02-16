@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}Luke Blackman{% endblock %}
+{% block meta_description %}Personal website of Luke Blackman featuring photography, blog posts, and more.{% endblock %}
 
 {% block content %}
 {% if photos %}
@@ -8,7 +9,7 @@
     {% for photo in photos %}
     <a class="post photo" href="{{ photo.image.url }}" style="max-width:800px;max-height:1200px;width:calc(800px*400/1200);flex-grow:calc(800*400/1200)">
         <i style="padding-bottom:150%"></i>
-        <img src="{{ photo.image.url }}" alt="{{ photo.title|default:photo }}">
+        <img src="{{ photo.image.url }}" alt="{{ photo.title|default:photo }}" loading="lazy" decoding="async">
     </a>
     {% endfor %}
 </div>
@@ -19,15 +20,7 @@
     <div class="contents">
         <h1>Latest Posts</h1>
         {% for post in recent_posts %}
-        <div class="blog-entry">
-            <h2><a href="{% url 'blog:post_detail' post.slug %}">{{ post.title }}</a></h2>
-            <p class="meta">{{ post.created_at|date:"F j, Y" }}</p>
-            {% if post.excerpt %}
-            <p class="excerpt">{{ post.excerpt }}</p>
-            {% else %}
-            <p class="excerpt">{{ post.content|truncatewords:100 }}</p>
-            {% endif %}
-        </div>
+        {% include "blog/_post_card.html" with post=post show_tags=False %}
         {% endfor %}
     </div>
 </div>

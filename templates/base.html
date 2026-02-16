@@ -3,8 +3,16 @@
 <html lang="en">
     <head>
         <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{% block title %}Luke Blackman{% endblock %}</title>
+        <meta name="description" content="{% block meta_description %}Personal website of Luke Blackman - photography, blog, and more.{% endblock %}" />
+        
+        <!-- Open Graph / Social Media -->
+        <meta property="og:type" content="{% block og_type %}website{% endblock %}" />
+        <meta property="og:title" content="{% block og_title %}Luke Blackman{% endblock %}" />
+        <meta property="og:description" content="{% block og_description %}Personal website of Luke Blackman - photography, blog, and more.{% endblock %}" />
+        {% block og_image %}{% endblock %}
+        
         <link rel="stylesheet" href="{% static 'css/style.css' %}" />
     </head>
     <body class="position-left">
@@ -20,8 +28,8 @@
                     <a href="{% url 'home' %}">Home</a>
                     <a href="{% url 'gallery:album_list' %}">Gallery</a>
                     <a href="{% url 'blog:post_list' %}">Blog</a>
-                    <a href="{% url 'about' %}">About</a>
-                    <a href="{% url 'contact' %}">Contact</a>
+                    <a href="{% url 'page_detail' 'about' %}">About</a>
+                    <a href="{% url 'page_detail' 'contact' %}">Contact</a>
                 </div>
             </div>
 

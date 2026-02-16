@@ -1,0 +1,4 @@
+Django>=6.0.2,<7.0
+django-distill>=3.0.0
+python-decouple>=3.8
+pillow>=10.0.0

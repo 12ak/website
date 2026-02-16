@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 
-{% block title %}{{ album.title }}{% endblock %}
+{% block title %}{{ album.title }} - Gallery - Luke Blackman{% endblock %}
+{% block meta_description %}{{ album.description|default:album.title|truncatewords:30 }}{% endblock %}
+{% block og_title %}{{ album.title }}{% endblock %}
+{% block og_description %}{{ album.description|default:album.title|truncatewords:30 }}{% endblock %}
+{% block og_image %}{% if album.cover_image %}<meta property="og:image" content="{{ album.cover_image.url }}" />{% endif %}{% endblock %}
 
 {% block content %}
 <div class="entry align-left">
@@ -18,7 +22,7 @@
     {% for photo in photos %}
     <a class="post photo" href="{{ photo.image.url }}" style="max-width:800px;max-height:1200px;width:calc(800px*400/1200);flex-grow:calc(800*400/1200)">
         <i style="padding-bottom:150%"></i>
-        <img src="{{ photo.image.url }}" alt="{{ photo.title|default:photo }}">
+        <img src="{{ photo.image.url }}" alt="{{ photo.title|default:photo }}" loading="lazy" decoding="async">
         {% if photo.title %}
         <span class="title">{{ photo.title }}</span>
         {% endif %}
