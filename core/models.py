@@ -1,5 +1,6 @@
 from typing import Any
 
+from django.core.cache import cache
 from django.db import models
 from django.utils.text import slugify
 
@@ -59,3 +60,34 @@ class SlugMixin(models.Model):
                 slug = f"{base_slug}-{counter}"
             self.slug = slug
         super().save(*args, **kwargs)
+
+
+class SiteSettings(models.Model):
+    """Singleton model for site-wide settings configurable from admin."""
+
+    blog_enabled = models.BooleanField(
+        default=True, help_text="Enable or disable the blog section of the site."
+    )
+
+    class Meta:
+        verbose_name = "Site Settings"
+        verbose_name_plural = "Site Settings"
+
+    def __str__(self) -> str:
+        return "Site Settings"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        # Ensure only one instance exists
+        self.pk = 1
+        super().save(*args, **kwargs)
+        # Clear cache when settings change
+        cache.delete("site_settings")
+
+    @classmethod
+    def load(cls) -> "SiteSettings":
+        """Load settings from cache or database, creating default if needed."""
+        settings = cache.get("site_settings")
+        if settings is None:
+            settings, _ = cls.objects.get_or_create(pk=1)
+            cache.set("site_settings", settings)
+        return settings

@@ -1,15 +1,21 @@
 """Distill generator functions for the blog app."""
 
+from core.models import SiteSettings
+
 from .models import Post, Tag
 
 
 def get_published_posts():
     """Generate slugs for all published posts."""
+    if not SiteSettings.load().blog_enabled:
+        return
     for slug in Post.objects.filter(published=True).values_list("slug", flat=True):
         yield (slug,)
 
 
 def get_tags():
     """Generate slugs for all tags."""
+    if not SiteSettings.load().blog_enabled:
+        return
     for slug in Tag.objects.values_list("slug", flat=True):
         yield (slug,)

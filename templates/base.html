@@ -27,7 +27,7 @@
                 <div class="menu">
                     <a href="{% url 'home' %}">Home</a>
                     <a href="{% url 'gallery:album_list' %}">Gallery</a>
-                    <a href="{% url 'blog:post_list' %}">Blog</a>
+                    {% if blog_enabled %}<a href="{% url 'blog:post_list' %}">Blog</a>{% endif %}
                     <a href="{% url 'page_detail' 'about' %}">About</a>
                     <a href="{% url 'page_detail' 'contact' %}">Contact</a>
                 </div>

@@ -2,6 +2,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, render
 
 from blog.models import Post
+from core.models import SiteSettings
 from gallery.models import Photo
 from pages.models import Page
 
@@ -13,10 +14,13 @@ def page_detail(request: HttpRequest, slug: str) -> HttpResponse:
 
 
 def home(request: HttpRequest) -> HttpResponse:
-    recent_posts = Post.objects.filter(published=True)[:3]
-    photos = Photo.objects.select_related("album").filter(album__published=True)[:12]
-    return render(
-        request,
-        "home.html",
-        {"recent_posts": recent_posts, "photos": photos},
-    )
+    site_settings = SiteSettings.load()
+    context: dict = {
+        "photos": Photo.objects.select_related("album").filter(album__published=True)[
+            :12
+        ],
+        "blog_enabled": site_settings.blog_enabled,
+    }
+    if site_settings.blog_enabled:
+        context["recent_posts"] = Post.objects.filter(published=True)[:3]
+    return render(request, "home.html", context)
