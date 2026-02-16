@@ -108,3 +108,32 @@ class BlogViewsTest(TestCase):
     def test_posts_by_tag_404_for_nonexistent(self) -> None:
         response = self.client.get(reverse("blog:posts_by_tag", args=["nonexistent"]))
         self.assertEqual(response.status_code, 404)
+
+
+class RSSFeedTest(TestCase):
+    def setUp(self) -> None:
+        self.post = Post.objects.create(
+            title="Test Post",
+            content="This is the content of the test post.",
+            excerpt="Short excerpt",
+            published=True,
+        )
+
+    def test_feed_returns_200(self) -> None:
+        response = self.client.get(reverse("blog:feed"))
+        self.assertEqual(response.status_code, 200)
+
+    def test_feed_content_type(self) -> None:
+        response = self.client.get(reverse("blog:feed"))
+        self.assertEqual(response["Content-Type"], "application/rss+xml; charset=utf-8")
+
+    def test_feed_contains_post(self) -> None:
+        response = self.client.get(reverse("blog:feed"))
+        self.assertContains(response, "Test Post")
+        self.assertContains(response, "Short excerpt")
+
+    def test_feed_excludes_drafts(self) -> None:
+        Post.objects.create(title="Draft Post", content="Content", published=False)
+        response = self.client.get(reverse("blog:feed"))
+        self.assertContains(response, "Test Post")
+        self.assertNotContains(response, "Draft Post")

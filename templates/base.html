@@ -13,6 +13,9 @@
         <meta property="og:description" content="{% block og_description %}Personal website of Luke Blackman - photography, blog, and more.{% endblock %}" />
         {% block og_image %}{% endblock %}
         
+        {% if blog_enabled %}
+        <link rel="alternate" type="application/rss+xml" title="Blog RSS Feed" href="{% url 'blog:feed' %}" />
+        {% endif %}
         <link rel="stylesheet" href="{% static 'css/style.css' %}" />
     </head>
     <body class="position-left">
