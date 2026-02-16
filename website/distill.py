@@ -9,3 +9,8 @@ def get_all_pages() -> Iterator[tuple[str]]:
     """Generate slugs for all static pages."""
     for slug in Page.objects.values_list("slug", flat=True):
         yield (slug,)
+
+
+def get_feed() -> Iterator[tuple[()]]:
+    """Generate empty tuple for feed URL (no parameters needed)."""
+    yield ()

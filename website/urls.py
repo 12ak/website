@@ -5,11 +5,13 @@ from django.urls import include, path
 from django_distill import distill_path
 
 from . import views
-from .distill import get_all_pages
+from .distill import get_all_pages, get_feed
+from .feeds import SiteFeed
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     distill_path("", views.home, name="home"),
+    distill_path("feed/", SiteFeed(), name="feed", distill_func=get_feed),
     path("gallery/", include("gallery.urls")),
     path("blog/", include("blog.urls")),
     # Page detail must come LAST as it catches all /<slug>/ patterns

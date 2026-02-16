@@ -11,7 +11,7 @@
         <p><a href="{% url 'blog:post_list' %}">&larr; All Posts</a></p>
         {% else %}
         <h1>Blog</h1>
-        <p><a href="{% url 'blog:feed' %}">RSS Feed</a></p>
+        <p><a href="{% url 'feed' %}">RSS Feed</a></p>
         {% endif %}
         {% if page_obj %}
         {% for post in page_obj %}

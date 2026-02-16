@@ -104,3 +104,62 @@ class DistillTest(TestCase):
         Page.objects.all().delete()
         slugs = list(get_all_pages())
         self.assertEqual(slugs, [])
+
+
+class RSSFeedTest(TestCase):
+    """Tests for the site-wide RSS feed."""
+
+    def setUp(self) -> None:
+        cache.clear()
+        self.post = Post.objects.create(
+            title="Test Post",
+            content="This is the content of the test post.",
+            excerpt="Short excerpt",
+            published=True,
+        )
+        self.album = Album.objects.create(
+            title="Test Album",
+            description="Album description",
+            published=True,
+        )
+
+    def tearDown(self) -> None:
+        cache.clear()
+
+    def test_feed_returns_200(self) -> None:
+        response = self.client.get("/feed/")
+        self.assertEqual(response.status_code, 200)
+
+    def test_feed_content_type(self) -> None:
+        response = self.client.get("/feed/")
+        self.assertEqual(response["Content-Type"], "application/rss+xml; charset=utf-8")
+
+    def test_feed_contains_post(self) -> None:
+        response = self.client.get("/feed/")
+        self.assertContains(response, "Test Post")
+
+    def test_feed_contains_album(self) -> None:
+        response = self.client.get("/feed/")
+        self.assertContains(response, "New Album: Test Album")
+
+    def test_feed_excludes_draft_posts(self) -> None:
+        Post.objects.create(title="Draft Post", content="Content", published=False)
+        response = self.client.get("/feed/")
+        self.assertContains(response, "Test Post")
+        self.assertNotContains(response, "Draft Post")
+
+    def test_feed_excludes_draft_albums(self) -> None:
+        Album.objects.create(title="Draft Album", published=False)
+        response = self.client.get("/feed/")
+        self.assertContains(response, "Test Album")
+        self.assertNotContains(response, "Draft Album")
+
+    def test_feed_excludes_posts_when_blog_disabled(self) -> None:
+        settings = SiteSettings.load()
+        settings.blog_enabled = False
+        settings.save()
+        cache.clear()
+
+        response = self.client.get("/feed/")
+        self.assertNotContains(response, "Test Post")
+        self.assertContains(response, "Test Album")
