@@ -65,6 +65,9 @@ class SlugMixin(models.Model):
 class SiteSettings(models.Model):
     """Singleton model for site-wide settings configurable from admin."""
 
+    CACHE_KEY = "site_settings"
+    CACHE_TTL = 3600  # 1 hour
+
     blog_enabled = models.BooleanField(
         default=True, help_text="Enable or disable the blog section of the site."
     )
@@ -81,13 +84,13 @@ class SiteSettings(models.Model):
         self.pk = 1
         super().save(*args, **kwargs)
         # Clear cache when settings change
-        cache.delete("site_settings")
+        cache.delete(self.CACHE_KEY)
 
     @classmethod
     def load(cls) -> "SiteSettings":
         """Load settings from cache or database, creating default if needed."""
-        settings = cache.get("site_settings")
+        settings = cache.get(cls.CACHE_KEY)
         if settings is None:
             settings, _ = cls.objects.get_or_create(pk=1)
-            cache.set("site_settings", settings)
+            cache.set(cls.CACHE_KEY, settings, timeout=cls.CACHE_TTL)
         return settings

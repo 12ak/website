@@ -113,12 +113,12 @@ class SiteSettingsTest(TestCase):
     def test_save_clears_cache(self) -> None:
         """Saving settings should clear the cache."""
         settings = SiteSettings.load()
-        cache.set("site_settings", settings)
-        self.assertIsNotNone(cache.get("site_settings"))
+        cache.set(SiteSettings.CACHE_KEY, settings)
+        self.assertIsNotNone(cache.get(SiteSettings.CACHE_KEY))
 
         settings.blog_enabled = False
         settings.save()
-        self.assertIsNone(cache.get("site_settings"))
+        self.assertIsNone(cache.get(SiteSettings.CACHE_KEY))
 
     def test_load_uses_cache(self) -> None:
         """SiteSettings.load() should use cached value."""

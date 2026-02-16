@@ -6,6 +6,9 @@ from core.models import SiteSettings
 from gallery.models import Photo
 from pages.models import Page
 
+HOME_PHOTOS_LIMIT = 12
+HOME_POSTS_LIMIT = 3
+
 
 def page_detail(request: HttpRequest, slug: str) -> HttpResponse:
     """Generic view for static pages (about, contact, etc.)."""
@@ -17,10 +20,10 @@ def home(request: HttpRequest) -> HttpResponse:
     site_settings = SiteSettings.load()
     context: dict = {
         "photos": Photo.objects.select_related("album").filter(album__published=True)[
-            :12
+            :HOME_PHOTOS_LIMIT
         ],
         "blog_enabled": site_settings.blog_enabled,
     }
     if site_settings.blog_enabled:
-        context["recent_posts"] = Post.objects.filter(published=True)[:3]
+        context["recent_posts"] = Post.objects.filter(published=True)[:HOME_POSTS_LIMIT]
     return render(request, "home.html", context)

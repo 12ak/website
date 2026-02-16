@@ -1,11 +1,13 @@
 """Distill generator functions for the blog app."""
 
+from collections.abc import Iterator
+
 from core.models import SiteSettings
 
 from .models import Post, Tag
 
 
-def get_published_posts():
+def get_published_posts() -> Iterator[tuple[str]]:
     """Generate slugs for all published posts."""
     if not SiteSettings.load().blog_enabled:
         return
@@ -13,7 +15,7 @@ def get_published_posts():
         yield (slug,)
 
 
-def get_tags():
+def get_tags() -> Iterator[tuple[str]]:
     """Generate slugs for all tags."""
     if not SiteSettings.load().blog_enabled:
         return

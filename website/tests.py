@@ -1,10 +1,13 @@
 from django.core.cache import cache
-from django.test import TestCase
+from django.test import RequestFactory, TestCase
 
 from blog.models import Post
 from core.models import SiteSettings
 from gallery.models import Album, Photo
 from pages.models import Page
+
+from .context_processors import feature_flags
+from .distill import get_all_pages
 
 
 class HomeViewTest(TestCase):
@@ -53,3 +56,51 @@ class HomeViewTest(TestCase):
 
         response = self.client.get("/")
         self.assertContains(response, "Visible Post")
+
+
+class ContextProcessorTest(TestCase):
+    """Tests for custom context processors."""
+
+    def setUp(self) -> None:
+        self.factory = RequestFactory()
+        cache.clear()
+
+    def tearDown(self) -> None:
+        cache.clear()
+
+    def test_feature_flags_includes_blog_enabled(self) -> None:
+        """feature_flags should include blog_enabled in context."""
+        request = self.factory.get("/")
+        context = feature_flags(request)
+        self.assertIn("blog_enabled", context)
+
+    def test_feature_flags_reflects_settings(self) -> None:
+        """feature_flags should reflect current SiteSettings."""
+        settings = SiteSettings.load()
+        settings.blog_enabled = False
+        settings.save()
+        cache.clear()
+
+        request = self.factory.get("/")
+        context = feature_flags(request)
+        self.assertFalse(context["blog_enabled"])
+
+
+class DistillTest(TestCase):
+    """Tests for static site generation functions."""
+
+    def test_get_all_pages_yields_slugs(self) -> None:
+        """get_all_pages should yield slugs for all pages."""
+        Page.objects.all().delete()
+        Page.objects.create(title="Test Page", slug="test-page", content="Content")
+        Page.objects.create(title="Another Page", slug="another", content="Content")
+
+        slugs = [slug for (slug,) in get_all_pages()]
+        self.assertIn("test-page", slugs)
+        self.assertIn("another", slugs)
+
+    def test_get_all_pages_empty_when_no_pages(self) -> None:
+        """get_all_pages should return empty when no pages exist."""
+        Page.objects.all().delete()
+        slugs = list(get_all_pages())
+        self.assertEqual(slugs, [])
