@@ -5,34 +5,52 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('gallery', '0001_initial'),
+        ("gallery", "0001_initial"),
     ]
 
     operations = [
         migrations.AlterModelOptions(
-            name='photo',
-            options={'ordering': ['order', '-uploaded_at']},
+            name="photo",
+            options={"ordering": ["order", "-uploaded_at"]},
         ),
         migrations.AddField(
-            model_name='album',
-            name='published',
+            model_name="album",
+            name="published",
             field=models.BooleanField(default=False),
         ),
         migrations.AddField(
-            model_name='photo',
-            name='order',
-            field=models.PositiveIntegerField(default=0, help_text='Lower numbers appear first'),
+            model_name="photo",
+            name="order",
+            field=models.PositiveIntegerField(
+                default=0, help_text="Lower numbers appear first"
+            ),
         ),
         migrations.AlterField(
-            model_name='album',
-            name='cover_image',
-            field=models.ImageField(blank=True, upload_to='gallery/covers/', validators=[django.core.validators.FileExtensionValidator(allowed_extensions=['jpg', 'jpeg', 'png', 'gif', 'webp'], message='Only JPG, JPEG, PNG, GIF, and WebP image files are allowed.')]),
+            model_name="album",
+            name="cover_image",
+            field=models.ImageField(
+                blank=True,
+                upload_to="gallery/covers/",
+                validators=[
+                    django.core.validators.FileExtensionValidator(
+                        allowed_extensions=["jpg", "jpeg", "png", "gif", "webp"],
+                        message="Only JPG, JPEG, PNG, GIF, and WebP image files are allowed.",
+                    )
+                ],
+            ),
         ),
         migrations.AlterField(
-            model_name='photo',
-            name='image',
-            field=models.ImageField(upload_to='gallery/photos/', validators=[django.core.validators.FileExtensionValidator(allowed_extensions=['jpg', 'jpeg', 'png', 'gif', 'webp'], message='Only JPG, JPEG, PNG, GIF, and WebP image files are allowed.')]),
+            model_name="photo",
+            name="image",
+            field=models.ImageField(
+                upload_to="gallery/photos/",
+                validators=[
+                    django.core.validators.FileExtensionValidator(
+                        allowed_extensions=["jpg", "jpeg", "png", "gif", "webp"],
+                        message="Only JPG, JPEG, PNG, GIF, and WebP image files are allowed.",
+                    )
+                ],
+            ),
         ),
     ]

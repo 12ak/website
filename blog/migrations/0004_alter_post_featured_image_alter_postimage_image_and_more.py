@@ -5,25 +5,41 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('blog', '0003_postimage'),
+        ("blog", "0003_postimage"),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name='post',
-            name='featured_image',
-            field=models.ImageField(blank=True, upload_to='blog/images/', validators=[django.core.validators.FileExtensionValidator(allowed_extensions=['jpg', 'jpeg', 'png', 'gif', 'webp'], message='Only JPG, JPEG, PNG, GIF, and WebP image files are allowed.')]),
+            model_name="post",
+            name="featured_image",
+            field=models.ImageField(
+                blank=True,
+                upload_to="blog/images/",
+                validators=[
+                    django.core.validators.FileExtensionValidator(
+                        allowed_extensions=["jpg", "jpeg", "png", "gif", "webp"],
+                        message="Only JPG, JPEG, PNG, GIF, and WebP image files are allowed.",
+                    )
+                ],
+            ),
         ),
         migrations.AlterField(
-            model_name='postimage',
-            name='image',
-            field=models.ImageField(upload_to='blog/images/', validators=[django.core.validators.FileExtensionValidator(allowed_extensions=['jpg', 'jpeg', 'png', 'gif', 'webp'], message='Only JPG, JPEG, PNG, GIF, and WebP image files are allowed.')]),
+            model_name="postimage",
+            name="image",
+            field=models.ImageField(
+                upload_to="blog/images/",
+                validators=[
+                    django.core.validators.FileExtensionValidator(
+                        allowed_extensions=["jpg", "jpeg", "png", "gif", "webp"],
+                        message="Only JPG, JPEG, PNG, GIF, and WebP image files are allowed.",
+                    )
+                ],
+            ),
         ),
         migrations.AlterField(
-            model_name='tag',
-            name='slug',
+            model_name="tag",
+            name="slug",
             field=models.SlugField(blank=True, max_length=200, unique=True),
         ),
     ]

@@ -4,6 +4,25 @@ from django.db import models
 from django.utils.text import slugify
 
 
+class PublishedManager(models.Manager["PublishedModel"]):
+    """Manager that returns only published items."""
+
+    def get_queryset(self) -> models.QuerySet["PublishedModel"]:
+        return super().get_queryset().filter(published=True)
+
+
+class PublishedModel(models.Model):
+    """Abstract base model for items that can be published/unpublished."""
+
+    published = models.BooleanField(default=False, db_index=True)
+
+    objects = models.Manager()
+    published_objects = PublishedManager()
+
+    class Meta:
+        abstract = True
+
+
 class TimeStampedModel(models.Model):
     """Abstract base model with created_at and updated_at timestamps."""
 

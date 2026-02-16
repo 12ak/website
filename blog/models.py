@@ -1,15 +1,8 @@
 from django.db import models
 from django.urls import reverse
 
-from core.models import SlugMixin, TimeStampedModel
+from core.models import PublishedModel, SlugMixin, TimeStampedModel
 from core.validators import validate_image_extension
-
-
-class PublishedManager(models.Manager):
-    """Manager that returns only published posts."""
-
-    def get_queryset(self):
-        return super().get_queryset().filter(published=True)
 
 
 class Tag(SlugMixin, models.Model):
@@ -28,7 +21,7 @@ class Tag(SlugMixin, models.Model):
         return reverse("blog:posts_by_tag", kwargs={"slug": self.slug})
 
 
-class Post(SlugMixin, TimeStampedModel):
+class Post(SlugMixin, TimeStampedModel, PublishedModel):
     title = models.CharField(max_length=200)
     content = models.TextField()
     excerpt = models.TextField(blank=True, help_text="Short summary for listing pages.")
@@ -36,10 +29,6 @@ class Post(SlugMixin, TimeStampedModel):
         upload_to="blog/images/", blank=True, validators=[validate_image_extension]
     )
     tags = models.ManyToManyField(Tag, blank=True, related_name="posts")
-    published = models.BooleanField(default=False)
-
-    objects = models.Manager()
-    published_objects = PublishedManager()
 
     class Meta:
         ordering = ["-created_at"]

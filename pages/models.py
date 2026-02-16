@@ -13,4 +13,4 @@ class Page(TimeStampedModel):
         return str(self.title)
 
     def get_absolute_url(self) -> str:
-        return reverse(self.slug)
+        return reverse("page_detail", kwargs={"slug": self.slug})

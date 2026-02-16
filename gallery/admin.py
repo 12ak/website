@@ -16,7 +16,7 @@ class AlbumAdmin(admin.ModelAdmin):
     prepopulated_fields = {"slug": ("title",)}
     inlines = [PhotoInline]
 
-    def photo_count(self, obj):
+    def photo_count(self, obj: Album) -> int:
         return obj.photos.count()
 
 

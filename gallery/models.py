@@ -1,21 +1,16 @@
 from django.db import models
 from django.urls import reverse
 
-from blog.models import PublishedManager
-from core.models import SlugMixin, TimeStampedModel
+from core.models import PublishedModel, SlugMixin, TimeStampedModel
 from core.validators import validate_image_extension
 
 
-class Album(SlugMixin, TimeStampedModel):
+class Album(SlugMixin, TimeStampedModel, PublishedModel):
     title = models.CharField(max_length=200)
     description = models.TextField(blank=True)
     cover_image = models.ImageField(
         upload_to="gallery/covers/", blank=True, validators=[validate_image_extension]
     )
-    published = models.BooleanField(default=False)
-
-    objects = models.Manager()
-    published_objects = PublishedManager()
 
     class Meta:
         ordering = ["-created_at"]
