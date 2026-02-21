@@ -4,13 +4,26 @@
 {% block meta_description %}Photo gallery and albums by Luke Blackman.{% endblock %}
 
 {% block content %}
+<div class="entry align-left compact">
+    <div class="contents">
+        <h1>Gallery</h1>
+    </div>
+</div>
 {% if page_obj %}
 <div class="album-grid">
     {% for album in page_obj %}
     <div class="album-item">
         <h2><a href="{% url 'gallery:album_detail' album.slug %}">{{ album.title }}</a></h2>
         <p class="meta">{{ album.photo_count }} photo{{ album.photo_count|pluralize }}</p>
-        {% if album.cover_image %}
+        {% if album.preview_photos %}
+        <div class="album-preview">
+            {% for photo in album.preview_photos %}
+            <a href="{% url 'gallery:album_detail' album.slug %}" class="preview-photo">
+                <img src="{{ photo.image.url }}" alt="{{ photo.title|default:album.title }}" loading="lazy" decoding="async">
+            </a>
+            {% endfor %}
+        </div>
+        {% elif album.cover_image %}
         <a href="{% url 'gallery:album_detail' album.slug %}">
             <img src="{{ album.cover_image.url }}" alt="{{ album.title }}" class="cover" loading="lazy" decoding="async">
         </a>

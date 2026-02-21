@@ -1,3 +1,4 @@
+{% load markdown_extras %}
 <div class="blog-entry">
     <h2>
         <a href="{% url 'blog:post_detail' post.slug %}">{{ post.title }}</a>
@@ -11,8 +12,8 @@
     </p>
     {% endif %}
     {% if post.excerpt %}
-    <p class="excerpt">{{ post.excerpt }}</p>
+    <p class="excerpt">{{ post.excerpt }} <a href="{% url 'blog:post_detail' post.slug %}" class="read-more">(read more)</a></p>
     {% else %}
-    <p class="excerpt">{{ post.content|truncatewords:100 }}</p>
+    <p class="excerpt">{{ post.content|truncatewords_no_ellipsis:100 }} <a href="{% url 'blog:post_detail' post.slug %}" class="read-more">(read more)</a></p>
     {% endif %}
 </div>

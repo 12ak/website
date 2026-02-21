@@ -7,18 +7,37 @@
 {% if photos %}
 <div class="posts">
     {% for photo in photos %}
-    <a class="post photo" href="{{ photo.image.url }}" style="max-width:800px;max-height:1200px;width:calc(800px*400/1200);flex-grow:calc(800*400/1200)">
-        <i style="padding-bottom:150%"></i>
+    <a class="post photo" data-lightbox href="{{ photo.image.url }}" style="max-width:{{ photo.max_width_px }};max-height:{{ photo.max_height_px }};width:{{ photo.calc_width }};flex-grow:{{ photo.flex_grow }}">
+        <i style="padding-bottom:{{ photo.padding_bottom_percent }}"></i>
         <img src="{{ photo.image.url }}" alt="{{ photo.title|default:photo }}" loading="lazy" decoding="async">
     </a>
     {% endfor %}
 </div>
 {% endif %}
 
+{% if recent_albums %}
+<div class="album-grid">
+    {% for album in recent_albums %}
+    <div class="album-item">
+        <h2><a href="{% url 'gallery:album_detail' album.slug %}">{{ album.title }}</a></h2>
+        {% if album.preview_photos %}
+        <div class="album-preview">
+            {% for photo in album.preview_photos %}
+            <a href="{% url 'gallery:album_detail' album.slug %}" class="preview-photo">
+                <img src="{{ photo.image.url }}" alt="{{ photo.title|default:album.title }}" loading="lazy" decoding="async">
+            </a>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
 {% if recent_posts %}
-<div class="entry align-left">
+<div class="entry align-left compact">
     <div class="contents">
-        <h1>Latest Posts</h1>
+        <h1><a href="{% url 'blog:post_list' %}" style="text-decoration: none;">Latest Posts</a></h1>
         {% for post in recent_posts %}
         {% include "blog/_post_card.html" with post=post show_tags=False %}
         {% endfor %}

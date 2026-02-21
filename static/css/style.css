@@ -86,17 +86,26 @@ body.position-left .navigation-container {
 
 .entry {
     display: flex;
-    min-height: 100vh;
+}
+
+
+
+.entry.compact + .posts {
+    margin-top: -1rem;
 }
 
 .entry .contents {
     padding: 1.5rem;
     margin: 0;
+    width: 1200px;
+    max-width: 100%;
 }
 
 .entry h1 {
     font-size: 2em;
     margin: 0em 0 1.5rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.1);
 }
 
 .entry p {
@@ -111,14 +120,48 @@ body.position-left .navigation-container {
     color: rgba(0, 0, 0, 0.5);
 }
 
+.entry .content-photo {
+    max-width: 100%;
+    height: auto;
+    margin: 1rem 0;
+    display: block;
+}
+
 .posts {
     display: flex;
     flex-wrap: wrap;
-    padding: calc(1.5rem * 2 / 3);
+    padding: 1rem;
+    padding-right: 1.5rem;
+}
+
+.posts.inline {
+    padding: 0;
+    margin-top: 1rem;
+    display: block;
+}
+
+.posts.inline .post {
+    display: inline-block;
+    margin: 0.5rem 0.5rem 0.5rem 0;
+    max-width: 100% !important;
+    max-height: none !important;
+    width: auto !important;
+    flex-grow: 0 !important;
+}
+
+.posts.inline .post i {
+    display: none;
+}
+
+.posts.inline .post img {
+    position: static;
+    max-width: 100%;
+    width: auto;
+    height: auto;
 }
 
 .post {
-    margin: calc(1.5rem * 1 / 3);
+    margin: 0.5rem;
     position: relative;
     text-decoration: none;
     color: inherit;
@@ -188,14 +231,16 @@ body.position-left .navigation-container {
     margin: 0.5em 0;
 }
 
-.blog-entry .read-more {
-    color: inherit;
+.blog-entry .read-more,
+.entry .blog-entry .read-more {
+    color: rgba(0, 0, 0, 0.4) !important;
     text-decoration: none;
     transition: color 0.1s;
 }
 
-.blog-entry .read-more:hover {
-    color: rgba(0, 0, 0, 0.5);
+.blog-entry .read-more:hover,
+.entry .blog-entry .read-more:hover {
+    color: rgba(0, 0, 0, 0.7) !important;
 }
 
 /* Blog post detail */
@@ -233,6 +278,29 @@ body.position-left .navigation-container {
 
 .album-item {
     margin-bottom: 2rem;
+}
+
+.album-grid.compact {
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+}
+
+.album-grid.compact .album-item {
+    margin-bottom: 0;
+}
+
+.album-preview-single img {
+    width: 320px;
+    height: 320px;
+    object-fit: cover;
+    margin-top: 0.5rem;
+    transition: opacity 0.1s;
+}
+
+.album-preview-single:hover img {
+    opacity: 0.8;
 }
 
 .album-item a {
@@ -285,11 +353,118 @@ label[for="toggle"] {
 }
 
 @media screen and (max-width: 800px) {
-    .navigation {
-        max-width: 100%;
-        flex-grow: 1;
+    .nav:last-of-type > a:first-of-type {
+        visibility: hidden;
     }
+}
 
+/* Lightbox */
+.lightbox {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.95);
+    z-index: 1000;
+    justify-content: center;
+    align-items: center;
+}
+
+.lightbox.active {
+    display: flex;
+}
+
+.lightbox-image {
+    max-width: 90%;
+    max-height: 90%;
+    object-fit: contain;
+}
+
+.lightbox-close,
+.lightbox-prev,
+.lightbox-next {
+    position: absolute;
+    background: none;
+    border: none;
+    color: white;
+    font-size: 2.5rem;
+    cursor: pointer;
+    padding: 1rem;
+    opacity: 0.7;
+    transition: opacity 0.2s;
+}
+
+.lightbox-close:hover,
+.lightbox-prev:hover,
+.lightbox-next:hover {
+    opacity: 1;
+}
+
+.lightbox-close {
+    top: 0;
+    right: 0;
+    font-size: 3rem;
+}
+
+.lightbox-prev {
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 4rem;
+}
+
+.lightbox-next {
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 4rem;
+}
+
+/* Album preview photos on gallery page */
+.album-preview {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0.25rem;
+    margin-top: 0.5rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.album-preview::-webkit-scrollbar {
+    display: none;
+}
+
+.album-preview .preview-photo {
+    flex-shrink: 0;
+}
+
+.album-preview .preview-photo img {
+    height: 320px;
+    width: auto;
+    object-fit: cover;
+    transition: opacity 0.1s;
+}
+
+.album-preview .preview-photo:hover img {
+    opacity: 0.8;
+}
+
+/* Footer */
+.site-footer {
+    padding: 2rem 1.5rem;
+    text-align: left;
+    color: rgba(0, 0, 0, 0.4);
+    font-size: 0.875em;
+}
+
+.site-footer p {
+    margin: 0;
+}
+
+@media screen and (max-width: 800px) {
     body {
         padding-top: 4rem;
     }
