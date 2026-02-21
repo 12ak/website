@@ -1,4 +1,5 @@
 from django.core.management.base import BaseCommand
+from django.db.models import Q
 from PIL import Image
 
 from gallery.models import Photo
@@ -8,9 +9,7 @@ class Command(BaseCommand):
     help = "Update image dimensions for all photos that have width/height of 0"
 
     def handle(self, *args, **options):
-        photos = Photo.objects.filter(image_width=0) | Photo.objects.filter(
-            image_height=0
-        )
+        photos = Photo.objects.filter(Q(image_width=0) | Q(image_height=0))
         count = 0
         for photo in photos:
             try:

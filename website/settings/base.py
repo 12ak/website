@@ -114,6 +114,9 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 DISTILL_DIR = BASE_DIR / "dist"
 
+# Site URL for RSS feed and absolute URLs
+SITE_URL = "https://lukeblackman.com"
+
 # Base logging configuration (overridden in dev/prod for levels and formatters)
 LOGGING = {
     "version": 1,

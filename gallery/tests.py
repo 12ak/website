@@ -54,9 +54,9 @@ class PhotoModelTest(TestCase):
         self.assertEqual(photos[1], photo2)
         self.assertEqual(photos[2], photo1)
 
-    def test_default_order_is_zero(self) -> None:
+    def test_default_order_is_fifty(self) -> None:
         photo = Photo.objects.create(album=self.album, image="test.jpg")
-        self.assertEqual(photo.order, 0)
+        self.assertEqual(photo.order, 50)
 
 
 class GalleryViewsTest(TestCase):
@@ -65,6 +65,9 @@ class GalleryViewsTest(TestCase):
             title="Published Album", published=True
         )
         self.draft_album = Album.objects.create(title="Draft Album", published=False)
+        # Albums need at least one photo to be shown
+        Photo.objects.create(album=self.published_album, image="test.jpg")
+        Photo.objects.create(album=self.draft_album, image="test.jpg")
 
     def test_album_list_shows_published_only(self) -> None:
         response = self.client.get(reverse("gallery:album_list"))

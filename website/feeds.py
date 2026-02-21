@@ -4,8 +4,9 @@ from datetime import datetime
 from itertools import islice
 from typing import Any
 
+from django.conf import settings
 from django.contrib.syndication.views import Feed
-from django.db.models import Value
+from django.db.models import Count, Value
 from django.db.models.functions import Coalesce
 
 from blog.models import Post
@@ -13,21 +14,23 @@ from core.models import SiteSettings
 from gallery.models import Album
 
 FEED_ITEM_LIMIT = 20
+SITE_URL = getattr(settings, "SITE_URL", "https://lukeblackman.com")
 
 
 class SiteFeed(Feed):
     title = "Luke Blackman"
     description = "Latest posts and albums from Luke Blackman"
-    link = "/"
+    link = SITE_URL
 
     def items(self) -> list[Any]:
         """Return combined list of posts and albums, sorted by date."""
         site_settings = SiteSettings.load()
 
-        # Get published albums
+        # Get published albums with at least one photo
         albums = list(
             Album.objects.filter(published=True)
-            .annotate(item_type=Value("album"))
+            .annotate(photo_count=Count("photos"), item_type=Value("album"))
+            .filter(photo_count__gt=0)
             .values(
                 "title", "description", "slug", "created_at", "updated_at", "item_type"
             )
@@ -71,8 +74,8 @@ class SiteFeed(Feed):
 
     def item_link(self, item: dict) -> str:
         if item["item_type"] == "album":
-            return f"/gallery/{item['slug']}/"
-        return f"/blog/{item['slug']}/"
+            return f"{SITE_URL}/gallery/{item['slug']}/"
+        return f"{SITE_URL}/blog/{item['slug']}/"
 
     def item_pubdate(self, item: dict) -> datetime:
         return item["created_at"]

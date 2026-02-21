@@ -30,7 +30,10 @@ class HomeViewTest(TestCase):
         self.assertContains(response, "Test Post")
 
     def test_home_shows_photos(self) -> None:
-        album = Album.objects.create(title="Test Album", published=True)
+        # Home page shows photos from the "portfolio" album
+        album = Album.objects.create(
+            title="Portfolio", slug="portfolio", published=True
+        )
         Photo.objects.create(album=album, title="Test Photo", image="test.jpg")
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
@@ -122,6 +125,8 @@ class RSSFeedTest(TestCase):
             description="Album description",
             published=True,
         )
+        # Albums need at least one photo to appear in the feed
+        Photo.objects.create(album=self.album, image="test.jpg")
 
     def tearDown(self) -> None:
         cache.clear()
@@ -149,7 +154,8 @@ class RSSFeedTest(TestCase):
         self.assertNotContains(response, "Draft Post")
 
     def test_feed_excludes_draft_albums(self) -> None:
-        Album.objects.create(title="Draft Album", published=False)
+        draft = Album.objects.create(title="Draft Album", published=False)
+        Photo.objects.create(album=draft, image="test.jpg")
         response = self.client.get("/feed/")
         self.assertContains(response, "Test Album")
         self.assertNotContains(response, "Draft Album")

@@ -1,3 +1,5 @@
+PYTHON := ./venv/bin/python
+
 .PHONY: help install run test migrate makemigrations shell distill clean lint format
 
 help:
@@ -14,25 +16,27 @@ help:
 	@echo "  make format        - Format code with ruff"
 
 install:
-	pip install -r requirements.txt
+	$(PYTHON) -m pip install -r requirements/dev.txt
 
 run:
-	python manage.py runserver
+	$(PYTHON) manage.py runserver
 
 test:
-	python manage.py test
+	$(PYTHON) manage.py test
 
 migrate:
-	python manage.py migrate
+	$(PYTHON) manage.py migrate
 
 makemigrations:
-	python manage.py makemigrations
+	$(PYTHON) manage.py makemigrations
 
 shell:
-	python manage.py shell
+	$(PYTHON) manage.py shell
 
 distill:
-	python manage.py distill-local dist --force
+	$(PYTHON) manage.py collectstatic --noinput
+	$(PYTHON) manage.py distill-local dist --force
+	echo "lukeblackman.com" > dist/CNAME
 
 clean:
 	rm -rf dist/

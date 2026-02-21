@@ -1,28 +1,20 @@
 from django import forms
 from django.contrib import admin, messages
+from django.db.models import Count
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import path, reverse
-from django.utils.html import format_html
+
+from core.admin import ImagePreviewMixin
 
 from .models import Album, Photo
 
 
-class PhotoInline(admin.TabularInline):
+class PhotoInline(ImagePreviewMixin, admin.TabularInline):
     model = Photo
     extra = 3
     fields = ["image_preview", "image", "title", "caption", "order"]
     readonly_fields = ["image_preview"]
-
-    def image_preview(self, obj):
-        if obj.image:
-            return format_html(
-                '<img src="{}" style="max-height: 100px; max-width: 100px;" />',
-                obj.image.url,
-            )
-        return "-"
-
-    image_preview.short_description = "Preview"
 
 
 class MultipleFileInput(forms.FileInput):
@@ -64,8 +56,12 @@ class AlbumAdmin(admin.ModelAdmin):
     inlines = [PhotoInline]
     change_list_template = "admin/gallery/album_changelist.html"
 
+    def get_queryset(self, request: HttpRequest):
+        return super().get_queryset(request).annotate(_photo_count=Count("photos"))
+
+    @admin.display(description="Photos", ordering="_photo_count")
     def photo_count(self, obj: Album) -> int:
-        return obj.photos.count()
+        return obj._photo_count
 
     def get_urls(self):
         urls = super().get_urls()
@@ -106,18 +102,8 @@ class AlbumAdmin(admin.ModelAdmin):
 
 
 @admin.register(Photo)
-class PhotoAdmin(admin.ModelAdmin):
+class PhotoAdmin(ImagePreviewMixin, admin.ModelAdmin):
     list_display = ["image_preview", "__str__", "album", "order", "uploaded_at"]
     list_filter = ["album"]
     list_editable = ["order"]
     readonly_fields = ["image_preview"]
-
-    def image_preview(self, obj):
-        if obj.image:
-            return format_html(
-                '<img src="{}" style="max-height: 100px; max-width: 100px;" />',
-                obj.image.url,
-            )
-        return "-"
-
-    image_preview.short_description = "Preview"
