@@ -97,6 +97,13 @@ django-test/
 
 ## Deployment
 
+To publish the site to GitHub Pages:
+
+```bash
+make distill
+npm run deploy
+```
+
 The CI pipeline automatically generates a static site artifact on every push to main. The `dist/` directory can be deployed to any static hosting service (Netlify, GitHub Pages, S3, etc.).
 
 ## License
