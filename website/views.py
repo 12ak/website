@@ -9,7 +9,7 @@ from pages.models import Page
 
 HOME_PHOTOS_LIMIT = 12
 HOME_POSTS_LIMIT = 3
-HOME_ALBUMS_LIMIT = 1
+HOME_ALBUMS_LIMIT = 100  # Show all flagged albums
 
 
 def page_detail(request: HttpRequest, slug: str) -> HttpResponse:
@@ -24,8 +24,7 @@ def home(request: HttpRequest) -> HttpResponse:
         "photos": Photo.objects.select_related("album").filter(
             album__published=True, album__slug="portfolio"
         )[:HOME_PHOTOS_LIMIT],
-        "recent_albums": Album.objects.filter(published=True)
-        .exclude(slug="portfolio")
+        "recent_albums": Album.objects.filter(published=True, show_on_homepage=True)
         .annotate(photo_count=Count("photos"))
         .filter(photo_count__gt=0)
         .prefetch_related(
@@ -35,7 +34,7 @@ def home(request: HttpRequest) -> HttpResponse:
                 to_attr="preview_photos",
             )
         )
-        .order_by("order", "-created_at")[:HOME_ALBUMS_LIMIT],
+        .order_by("order", "-created_at"),
         "blog_enabled": site_settings.blog_enabled,
     }
     if site_settings.blog_enabled:

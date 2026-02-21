@@ -65,7 +65,16 @@ body.position-left .navigation-container {
     display: flex;
     flex-direction: row;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0;
+    margin-left: 0;
+}
+
+.social-links a {
+    padding-left: 0.5rem;
+}
+
+.social-links a:first-child {
+    padding-left: 0;
 }
 
 .social-links a {
@@ -186,15 +195,49 @@ body.position-left .navigation-container {
     opacity: 0.87;
 }
 
+/* Default: stacked layout for all screen sizes */
 .post i {
-    display: block;
+    display: none;
 }
 
 .post img {
-    position: absolute;
-    top: 0;
+    position: static;
     width: 100%;
+    height: auto;
     vertical-align: bottom;
+}
+
+.posts .post.photo {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    max-height: none;
+    flex-grow: 0;
+    margin: 0 0 1rem 0;
+}
+
+/* Justified layout only on large screens */
+@media screen and (min-width: 1000px) {
+    .posts {
+        display: flex;
+        flex-wrap: wrap;
+    }
+
+    .posts .post.photo {
+        display: block;
+        margin: 0.5rem;
+    }
+
+    .post i {
+        display: block;
+    }
+
+    .post img {
+        position: absolute;
+        top: 0;
+        width: 100%;
+        height: auto;
+    }
 }
 
 /* Blog post list */
@@ -273,7 +316,7 @@ body.position-left .navigation-container {
 
 /* Album grid on gallery page */
 .album-grid {
-    padding: 1.5rem;
+    padding: 0 1.5rem 1.5rem 1.5rem;
 }
 
 .album-item {
@@ -481,9 +524,14 @@ label[for="toggle"] {
         width: 100%;
         height: auto;
         display: flex;
+        justify-content: space-between;
         box-sizing: border-box;
         z-index: 1;
         background: #ffffff;
+    }
+
+    .navigation-container label[for="toggle"] {
+        margin-left: auto;
     }
 
     .navigation {
@@ -504,14 +552,6 @@ label[for="toggle"] {
 
     input[name="toggle"]:checked + .navigation .social-links {
         display: flex;
-    }
-
-    .posts {
-        padding: 0 1.35rem;
-    }
-
-    .post {
-        margin: 1rem 0.65rem;
     }
 
     .entry {

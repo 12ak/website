@@ -16,6 +16,9 @@ class Album(SlugMixin, TimeStampedModel, PublishedModel):
     order = models.PositiveIntegerField(
         default=50, help_text="Lower numbers appear first"
     )
+    show_on_homepage = models.BooleanField(
+        default=False, help_text="Show this album on the homepage"
+    )
 
     class Meta:
         ordering = ["order", "-created_at"]

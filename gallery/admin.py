@@ -50,9 +50,16 @@ class BulkPhotoUploadForm(forms.Form):
 
 @admin.register(Album)
 class AlbumAdmin(admin.ModelAdmin):
-    list_display = ["title", "order", "published", "created_at", "photo_count"]
-    list_filter = ["published"]
-    list_editable = ["order"]
+    list_display = [
+        "title",
+        "order",
+        "show_on_homepage",
+        "published",
+        "created_at",
+        "photo_count",
+    ]
+    list_filter = ["published", "show_on_homepage"]
+    list_editable = ["order", "show_on_homepage"]
     prepopulated_fields = {"slug": ("title",)}
     inlines = [PhotoInline]
     change_list_template = "admin/gallery/album_changelist.html"
