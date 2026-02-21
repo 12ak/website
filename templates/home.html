@@ -23,7 +23,7 @@
         {% if album.preview_photos %}
         <div class="album-preview">
             {% for photo in album.preview_photos %}
-            <a href="{% url 'gallery:album_detail' album.slug %}" class="preview-photo">
+            <a href="{{ photo.image.url }}" class="preview-photo" data-lightbox data-album="{{ album.slug }}">
                 <img src="{{ photo.image.url }}" alt="{{ photo.title|default:album.title }}" loading="lazy" decoding="async">
             </a>
             {% endfor %}
