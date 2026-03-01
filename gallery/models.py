@@ -74,6 +74,9 @@ class Photo(ImageResizeMixin, models.Model):
 
     class Meta:
         ordering = ["order", "-uploaded_at"]
+        indexes = [
+            models.Index(fields=["album", "order", "-uploaded_at"]),
+        ]
 
     def __str__(self) -> str:
         return self.title if self.title else f"Photo in {self.album.title}"

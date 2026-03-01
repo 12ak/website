@@ -16,7 +16,11 @@ def album_list(request: HttpRequest) -> HttpResponse:
 
 
 def album_detail(request: HttpRequest, slug: str) -> HttpResponse:
-    album = get_object_or_404(Album, slug=slug, published=True)
+    album = get_object_or_404(
+        Album.objects.prefetch_related("photos"),
+        slug=slug,
+        published=True,
+    )
     photos = album.photos.all()
     return render(
         request, "gallery/album_detail.html", {"album": album, "photos": photos}

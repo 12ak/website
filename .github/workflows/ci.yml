@@ -89,7 +89,7 @@ jobs:
           pip install mypy django-stubs
 
       - name: Run type checker
-        run: mypy . --ignore-missing-imports --no-error-summary || true
+        run: mypy . --ignore-missing-imports
 
   security:
     runs-on: ubuntu-latest

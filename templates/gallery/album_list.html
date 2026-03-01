@@ -19,7 +19,12 @@
         <div class="album-preview">
             {% for photo in album.preview_photos %}
             <a href="{{ photo.image.url }}" class="preview-photo" data-lightbox data-album="{{ album.slug }}">
-                <img src="{{ photo.image.url }}" alt="{{ photo.title|default:album.title }}" loading="lazy" decoding="async">
+                <picture>
+                    {% if photo.srcset %}
+                    <source type="image/webp" srcset="{{ photo.srcset }}" sizes="{{ photo.sizes_attr }}">
+                    {% endif %}
+                    <img src="{{ photo.image.url }}" alt="{{ photo.title|default:album.title }}" {% if forloop.parentloop.first and forloop.first %}loading="eager" fetchpriority="high"{% else %}loading="lazy" decoding="async"{% endif %}>
+                </picture>
             </a>
             {% endfor %}
         </div>

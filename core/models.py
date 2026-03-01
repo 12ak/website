@@ -1,4 +1,5 @@
 import logging
+import os
 from io import BytesIO
 from typing import Any
 
@@ -13,12 +14,32 @@ logger = logging.getLogger(__name__)
 
 IMAGE_MAX_HEIGHT = 1200
 
+# Responsive image sizes (height-based)
+IMAGE_SIZES = {
+    "thumbnail": 400,
+    "medium": 800,
+    "large": 1200,
+}
+
 
 class ImageResizeMixin(models.Model):
-    """Mixin for models with image resizing and dimension tracking."""
+    """Mixin for models with image resizing, WebP generation, and dimension tracking."""
 
     image_width = models.PositiveIntegerField(default=0, editable=False)
     image_height = models.PositiveIntegerField(default=0, editable=False)
+
+    # WebP version of the image
+    image_webp = models.ImageField(
+        upload_to="gallery/photos/webp/", blank=True, editable=False
+    )
+
+    # Responsive image variants (stored as JSON-like paths)
+    image_thumbnail = models.ImageField(
+        upload_to="gallery/photos/thumbnails/", blank=True, editable=False
+    )
+    image_medium = models.ImageField(
+        upload_to="gallery/photos/medium/", blank=True, editable=False
+    )
 
     class Meta:
         abstract = True
@@ -27,25 +48,64 @@ class ImageResizeMixin(models.Model):
         """Override to return the image field."""
         raise NotImplementedError("Subclasses must implement get_image_field()")
 
+    def _resize_image(
+        self, img: Image.Image, max_height: int
+    ) -> tuple[Image.Image, int, int]:
+        """Resize image to max height, maintaining aspect ratio."""
+        if img.height > max_height:
+            ratio = max_height / img.height
+            new_width = int(img.width * ratio)
+            img = img.resize((new_width, max_height), Image.LANCZOS)
+        return img, img.width, img.height
+
+    def _save_image_variant(
+        self,
+        img: Image.Image,
+        original_name: str,
+        suffix: str,
+        format: str = "JPEG",
+        quality: int = 85,
+    ) -> ContentFile:
+        """Save an image variant and return ContentFile."""
+        buffer = BytesIO()
+        # Convert to RGB if saving as JPEG (handles RGBA images)
+        if format == "JPEG" and img.mode in ("RGBA", "P"):
+            img = img.convert("RGB")
+        if format == "WEBP":
+            img.save(buffer, format="WEBP", quality=quality, method=6)
+        elif format == "JPEG":
+            img.save(buffer, format="JPEG", quality=quality, optimize=True)
+        else:
+            img.save(buffer, format=format)
+        buffer.seek(0)
+
+        # Generate new filename
+        base_name = os.path.splitext(os.path.basename(original_name))[0]
+        ext = "webp" if format == "WEBP" else "jpg"
+        new_name = f"{base_name}_{suffix}.{ext}"
+
+        return ContentFile(buffer.read(), name=new_name)
+
     def save(self, *args: Any, **kwargs: Any) -> None:
         image_field = self.get_image_field()
         if image_field:
             try:
                 img = Image.open(image_field)
+                original_format = img.format or "JPEG"
+                original_name = image_field.name
 
-                # Resize if height exceeds max
+                # Resize main image if height exceeds max
                 if img.height > IMAGE_MAX_HEIGHT:
-                    ratio = IMAGE_MAX_HEIGHT / img.height
-                    new_width = int(img.width * ratio)
-                    img = img.resize((new_width, IMAGE_MAX_HEIGHT), Image.LANCZOS)
+                    img, _, _ = self._resize_image(img, IMAGE_MAX_HEIGHT)
 
                     # Save resized image back
                     buffer = BytesIO()
-                    img_format = img.format or "JPEG"
-                    if img_format == "JPEG":
-                        img.save(buffer, format=img_format, quality=90)
+                    if original_format == "JPEG":
+                        if img.mode in ("RGBA", "P"):
+                            img = img.convert("RGB")
+                        img.save(buffer, format=original_format, quality=90)
                     else:
-                        img.save(buffer, format=img_format)
+                        img.save(buffer, format=original_format)
                     buffer.seek(0)
 
                     image_field.save(
@@ -57,9 +117,60 @@ class ImageResizeMixin(models.Model):
 
                 self.image_width = img.width
                 self.image_height = img.height
+
+                # Generate WebP version of full-size image
+                webp_content = self._save_image_variant(
+                    img, original_name, "full", format="WEBP", quality=85
+                )
+                self.image_webp.save(webp_content.name, webp_content, save=False)
+
+                # Generate thumbnail (400px height)
+                thumb_img, _, _ = self._resize_image(
+                    img.copy(), IMAGE_SIZES["thumbnail"]
+                )
+                thumb_content = self._save_image_variant(
+                    thumb_img, original_name, "thumb", format="WEBP", quality=80
+                )
+                self.image_thumbnail.save(thumb_content.name, thumb_content, save=False)
+
+                # Generate medium size (800px height)
+                medium_img, _, _ = self._resize_image(img.copy(), IMAGE_SIZES["medium"])
+                medium_content = self._save_image_variant(
+                    medium_img, original_name, "medium", format="WEBP", quality=85
+                )
+                self.image_medium.save(medium_content.name, medium_content, save=False)
+
             except Exception as e:
                 logger.warning(f"Failed to process image: {e}")
         super().save(*args, **kwargs)
+
+    @property
+    def srcset(self) -> str:
+        """Return srcset attribute value for responsive images."""
+        parts = []
+        if self.image_thumbnail:
+            # Calculate width based on thumbnail height ratio
+            thumb_width = (
+                int(self.image_width * IMAGE_SIZES["thumbnail"] / self.image_height)
+                if self.image_height
+                else 400
+            )
+            parts.append(f"{self.image_thumbnail.url} {thumb_width}w")
+        if self.image_medium:
+            medium_width = (
+                int(self.image_width * IMAGE_SIZES["medium"] / self.image_height)
+                if self.image_height
+                else 800
+            )
+            parts.append(f"{self.image_medium.url} {medium_width}w")
+        if self.image_webp:
+            parts.append(f"{self.image_webp.url} {self.image_width}w")
+        return ", ".join(parts)
+
+    @property
+    def sizes_attr(self) -> str:
+        """Return sizes attribute for responsive images."""
+        return "(max-width: 600px) 100vw, (max-width: 1000px) 50vw, 33vw"
 
     @property
     def aspect_ratio(self) -> float:

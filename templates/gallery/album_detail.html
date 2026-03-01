@@ -22,7 +22,12 @@
     {% for photo in photos %}
     <a class="post photo" data-lightbox data-photo-id="{{ photo.id }}" href="{{ photo.image.url }}" style="max-width:{{ photo.max_width_px }};max-height:{{ photo.max_height_px }};width:{{ photo.calc_width }};flex-grow:{{ photo.flex_grow }}">
         <i style="padding-bottom:{{ photo.padding_bottom_percent }}"></i>
-        <img src="{{ photo.image.url }}" alt="{{ photo.title|default:photo }}" loading="lazy" decoding="async">
+        <picture>
+            {% if photo.srcset %}
+            <source type="image/webp" srcset="{{ photo.srcset }}" sizes="{{ photo.sizes_attr }}">
+            {% endif %}
+            <img src="{{ photo.image.url }}" alt="{{ photo.title|default:photo }}" {% if forloop.first %}loading="eager" fetchpriority="high"{% else %}loading="lazy" decoding="async"{% endif %}>
+        </picture>
         {% if photo.title %}
         <span class="title">{{ photo.title }}</span>
         {% endif %}
