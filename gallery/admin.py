@@ -1,116 +1,65 @@
+from typing import Any
+
 from django import forms
 from django.contrib import admin, messages
 from django.db.models import Count, QuerySet
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
-from django.urls import path, reverse
+from django.urls import URLPattern, path, reverse
 
-from core.admin import ImagePreviewMixin
+from core.admin import (
+    ImagePreviewMixin,
+    generate_webp_variants_action,
+    regenerate_photos_webp,
+)
+from core.validators import validate_image_extension
 
 from .models import Album, Photo
 
 
-@admin.action(description="Generate WebP variants for selected photos")
-def generate_webp_variants(
-    modeladmin: admin.ModelAdmin, request: HttpRequest, queryset: QuerySet[Photo]
-) -> None:
-    """Generate WebP variants (thumbnail, medium, full) for selected photos."""
-    processed = 0
-    errors = 0
-
-    for photo in queryset:
-        try:
-            photo.save()  # Triggers ImageResizeMixin to generate variants
-            processed += 1
-        except Exception as e:
-            errors += 1
-            modeladmin.message_user(
-                request,
-                f"Error processing {photo}: {e}",
-                messages.ERROR,
-            )
-
-    if processed:
-        modeladmin.message_user(
-            request,
-            f"Successfully generated WebP variants for {processed} photo(s).",
-            messages.SUCCESS,
-        )
-    if errors:
-        modeladmin.message_user(
-            request,
-            f"Failed to process {errors} photo(s).",
-            messages.WARNING,
-        )
-
-
-class PhotoInline(ImagePreviewMixin, admin.TabularInline):
+class PhotoInline(ImagePreviewMixin, admin.TabularInline):  # type: ignore[type-arg]
     model = Photo
     extra = 3
     fields = ["image_preview", "image", "title", "caption", "order"]
     readonly_fields = ["image_preview"]
 
 
-class MultipleFileInput(forms.FileInput):
+class MultipleImageInput(forms.FileInput):
     allow_multiple_selected = True
 
 
-class MultipleFileField(forms.FileField):
-    def __init__(self, *args, **kwargs):
-        kwargs.setdefault("widget", MultipleFileInput())
+class MultipleImageField(forms.ImageField):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        kwargs.setdefault("widget", MultipleImageInput(attrs={"accept": "image/*"}))
+        validators = list(kwargs.get("validators", []))
+        if validate_image_extension not in validators:
+            validators.append(validate_image_extension)
+        kwargs["validators"] = validators
         super().__init__(*args, **kwargs)
 
-    def clean(self, data, initial=None):
+    def clean(self, data: Any, initial: Any = None) -> list[Any]:
         single_file_clean = super().clean
         if isinstance(data, (list, tuple)):
-            result = [single_file_clean(d, initial) for d in data]
-        else:
-            result = [single_file_clean(data, initial)]
-        return result
+            return [single_file_clean(d, initial) for d in data]
+        return [single_file_clean(data, initial)]
 
 
 class BulkPhotoUploadForm(forms.Form):
     album = forms.ModelChoiceField(queryset=Album.objects.all())
-    images = MultipleFileField(help_text="Select multiple images to upload")
+    images = MultipleImageField(help_text="Select multiple images to upload")
 
 
 @admin.action(description="Generate WebP variants for all photos in selected albums")
 def generate_album_webp_variants(
-    modeladmin: admin.ModelAdmin, request: HttpRequest, queryset: QuerySet[Album]
+    modeladmin: admin.ModelAdmin[Any], request: HttpRequest, queryset: QuerySet[Album]
 ) -> None:
     """Generate WebP variants for all photos in selected albums."""
-    processed = 0
-    errors = 0
-
-    for album in queryset:
-        for photo in album.photos.all():
-            try:
-                photo.save()
-                processed += 1
-            except Exception as e:
-                errors += 1
-                modeladmin.message_user(
-                    request,
-                    f"Error processing {photo}: {e}",
-                    messages.ERROR,
-                )
-
-    if processed:
-        modeladmin.message_user(
-            request,
-            f"Successfully generated WebP variants for {processed} photo(s).",
-            messages.SUCCESS,
-        )
-    if errors:
-        modeladmin.message_user(
-            request,
-            f"Failed to process {errors} photo(s).",
-            messages.WARNING,
-        )
+    photos = (photo for album in queryset.prefetch_related("photos") for photo in album.photos.all())
+    regenerate_photos_webp(modeladmin, request, photos)
 
 
 @admin.register(Album)
-class AlbumAdmin(admin.ModelAdmin):
+class AlbumAdmin(admin.ModelAdmin):  # type: ignore[type-arg]
     list_display = [
         "title",
         "order",
@@ -126,14 +75,14 @@ class AlbumAdmin(admin.ModelAdmin):
     change_list_template = "admin/gallery/album_changelist.html"
     actions = [generate_album_webp_variants]
 
-    def get_queryset(self, request: HttpRequest):
+    def get_queryset(self, request: HttpRequest) -> QuerySet[Album]:
         return super().get_queryset(request).annotate(_photo_count=Count("photos"))
 
     @admin.display(description="Photos", ordering="_photo_count")
-    def photo_count(self, obj: Album) -> int:
-        return obj._photo_count
+    def photo_count(self, obj: Any) -> int:
+        return int(obj._photo_count)
 
-    def get_urls(self):
+    def get_urls(self) -> list[URLPattern]:
         urls = super().get_urls()
         custom_urls = [
             path(
@@ -172,7 +121,7 @@ class AlbumAdmin(admin.ModelAdmin):
 
 
 @admin.register(Photo)
-class PhotoAdmin(ImagePreviewMixin, admin.ModelAdmin):
+class PhotoAdmin(ImagePreviewMixin, admin.ModelAdmin):  # type: ignore[type-arg]
     list_display = [
         "image_preview",
         "__str__",
@@ -184,9 +133,4 @@ class PhotoAdmin(ImagePreviewMixin, admin.ModelAdmin):
     list_filter = ["album"]
     list_editable = ["order"]
     readonly_fields = ["image_preview"]
-    actions = [generate_webp_variants]
-
-    @admin.display(description="WebP", boolean=True)
-    def has_webp(self, obj: Photo) -> bool:
-        """Show whether WebP variants have been generated."""
-        return bool(obj.image_webp and obj.image_thumbnail and obj.image_medium)
+    actions = [generate_webp_variants_action]

@@ -1,13 +1,14 @@
 import logging
 import os
 from io import BytesIO
-from typing import Any
+from typing import Any, TypeVar
 
 from django.core.cache import cache
 from django.core.files.base import ContentFile
 from django.db import models
+from django.db.models.fields.files import FieldFile
 from django.utils.text import slugify
-from PIL import Image
+from PIL import Image, ImageOps
 
 logger = logging.getLogger(__name__)
 
@@ -22,6 +23,24 @@ IMAGE_SIZES = {
 }
 
 
+def delete_image_files_on_delete(
+    sender: type[models.Model], instance: "ImageResizeMixin", **kwargs: Any
+) -> None:
+    """Delete image and generated WebP variant files when a model instance is deleted."""
+    storage = instance.get_image_field().storage
+    for field in (
+        instance.get_image_field(),
+        instance.image_webp,
+        instance.image_thumbnail,
+        instance.image_medium,
+    ):
+        if field and field.name:
+            try:
+                storage.delete(field.name)
+            except Exception as e:
+                logger.warning(f"Failed to delete image file {field.name}: {e}")
+
+
 class ImageResizeMixin(models.Model):
     """Mixin for models with image resizing, WebP generation, and dimension tracking."""
 
@@ -33,7 +52,7 @@ class ImageResizeMixin(models.Model):
         upload_to="gallery/photos/webp/", blank=True, editable=False
     )
 
-    # Responsive image variants (stored as JSON-like paths)
+    # Responsive image variants
     image_thumbnail = models.ImageField(
         upload_to="gallery/photos/thumbnails/", blank=True, editable=False
     )
@@ -44,7 +63,7 @@ class ImageResizeMixin(models.Model):
     class Meta:
         abstract = True
 
-    def get_image_field(self) -> models.ImageField:
+    def get_image_field(self) -> FieldFile:
         """Override to return the image field."""
         raise NotImplementedError("Subclasses must implement get_image_field()")
 
@@ -55,7 +74,7 @@ class ImageResizeMixin(models.Model):
         if img.height > max_height:
             ratio = max_height / img.height
             new_width = int(img.width * ratio)
-            img = img.resize((new_width, max_height), Image.LANCZOS)
+            img = img.resize((new_width, max_height), Image.Resampling.LANCZOS)
         return img, img.width, img.height
 
     def _save_image_variant(
@@ -65,7 +84,7 @@ class ImageResizeMixin(models.Model):
         suffix: str,
         format: str = "JPEG",
         quality: int = 85,
-    ) -> ContentFile:
+    ) -> ContentFile[bytes]:
         """Save an image variant and return ContentFile."""
         buffer = BytesIO()
         # Convert to RGB if saving as JPEG (handles RGBA images)
@@ -86,91 +105,223 @@ class ImageResizeMixin(models.Model):
 
         return ContentFile(buffer.read(), name=new_name)
 
-    def save(self, *args: Any, **kwargs: Any) -> None:
+    def _get_existing_file_names(self) -> dict[str, str]:
+        """Fetch stored file names from DB for an existing instance."""
+        if not self.pk:
+            return {}
+        image_field_name = self.get_image_field().field.name
+        row = (
+            self.__class__._default_manager.filter(pk=self.pk)
+            .values(
+                image_field_name,
+                "image_webp",
+                "image_thumbnail",
+                "image_medium",
+            )
+            .first()
+        )
+        if not row:
+            return {}
+        return {
+            "image": row.get(image_field_name) or "",
+            "image_webp": row.get("image_webp") or "",
+            "image_thumbnail": row.get("image_thumbnail") or "",
+            "image_medium": row.get("image_medium") or "",
+        }
+
+    def regenerate_variants(self) -> None:
+        """Force regeneration of resized image and WebP variants, cleaning old files."""
+        self.save(force_image_processing=True)
+
+    def save(
+        self, *args: Any, force_image_processing: bool = False, **kwargs: Any
+    ) -> None:
+        update_fields = kwargs.get("update_fields")
         image_field = self.get_image_field()
-        if image_field:
-            try:
-                img = Image.open(image_field)
-                original_format = img.format or "JPEG"
-                original_name = image_field.name
+        image_field_name = image_field.field.name
 
-                # Resize main image if height exceeds max
-                if img.height > IMAGE_MAX_HEIGHT:
-                    img, _, _ = self._resize_image(img, IMAGE_MAX_HEIGHT)
+        # Skip image processing when update_fields explicitly excludes the image field
+        if (
+            not force_image_processing
+            and update_fields is not None
+            and image_field_name not in update_fields
+        ):
+            super().save(*args, **kwargs)
+            return
 
-                    # Save resized image back
-                    buffer = BytesIO()
-                    if original_format == "JPEG":
-                        if img.mode in ("RGBA", "P"):
-                            img = img.convert("RGB")
-                        img.save(buffer, format=original_format, quality=90)
-                    else:
-                        img.save(buffer, format=original_format)
-                    buffer.seek(0)
+        old_files = self._get_existing_file_names()
+        files_to_delete: list[str] = []
 
-                    image_field.save(
-                        image_field.name, ContentFile(buffer.read()), save=False
-                    )
+        if image_field and image_field.name:
+            image_changed = (
+                not getattr(image_field, "_committed", True)
+                or old_files.get("image", "") != image_field.name
+            )
+            missing_variants = not (
+                self.image_webp
+                and self.image_thumbnail
+                and self.image_medium
+                and self.image_width
+                and self.image_height
+            )
 
-                    # Reopen to get final dimensions
-                    img = Image.open(image_field)
+            if force_image_processing or image_changed or missing_variants:
+                old_image_name = old_files.get("image", "")
+                old_variant_names = [
+                    old_files.get("image_webp", ""),
+                    old_files.get("image_thumbnail", ""),
+                    old_files.get("image_medium", ""),
+                ]
+                try:
+                    with Image.open(image_field) as raw_img:
+                        original_format = raw_img.format or "JPEG"
+                        original_name = image_field.name
+                        img = ImageOps.exif_transpose(raw_img)
+                        orientation_changed = img is not raw_img
 
-                self.image_width = img.width
-                self.image_height = img.height
+                        # Resize main image if height exceeds max or EXIF orientation changed
+                        if img.height > IMAGE_MAX_HEIGHT or orientation_changed:
+                            img, _, _ = self._resize_image(img, IMAGE_MAX_HEIGHT)
 
-                # Generate WebP version of full-size image
-                webp_content = self._save_image_variant(
-                    img, original_name, "full", format="WEBP", quality=85
-                )
-                self.image_webp.save(webp_content.name, webp_content, save=False)
+                            buffer = BytesIO()
+                            if original_format == "JPEG":
+                                if img.mode in ("RGBA", "P"):
+                                    img = img.convert("RGB")
+                                img.save(
+                                    buffer,
+                                    format=original_format,
+                                    quality=90,
+                                    optimize=True,
+                                )
+                            else:
+                                img.save(buffer, format=original_format)
+                            buffer.seek(0)
 
-                # Generate thumbnail (400px height)
-                thumb_img, _, _ = self._resize_image(
-                    img.copy(), IMAGE_SIZES["thumbnail"]
-                )
-                thumb_content = self._save_image_variant(
-                    thumb_img, original_name, "thumb", format="WEBP", quality=80
-                )
-                self.image_thumbnail.save(thumb_content.name, thumb_content, save=False)
+                            base_filename = os.path.basename(original_name)
+                            image_field.save(
+                                base_filename,
+                                ContentFile(buffer.read()),
+                                save=False,
+                            )
 
-                # Generate medium size (800px height)
-                medium_img, _, _ = self._resize_image(img.copy(), IMAGE_SIZES["medium"])
-                medium_content = self._save_image_variant(
-                    medium_img, original_name, "medium", format="WEBP", quality=85
-                )
-                self.image_medium.save(medium_content.name, medium_content, save=False)
+                        self.image_width = img.width
+                        self.image_height = img.height
 
-            except Exception as e:
-                logger.warning(f"Failed to process image: {e}")
+                        # Generate WebP version of full-size image
+                        webp_content = self._save_image_variant(
+                            img, original_name, "full", format="WEBP", quality=85
+                        )
+                        self.image_webp.save(
+                            webp_content.name, webp_content, save=False
+                        )
+
+                        # Generate thumbnail (400px height)
+                        thumb_img, _, _ = self._resize_image(
+                            img.copy(), IMAGE_SIZES["thumbnail"]
+                        )
+                        thumb_content = self._save_image_variant(
+                            thumb_img, original_name, "thumb", format="WEBP", quality=80
+                        )
+                        self.image_thumbnail.save(
+                            thumb_content.name, thumb_content, save=False
+                        )
+
+                        # Generate medium size (800px height)
+                        medium_img, _, _ = self._resize_image(
+                            img.copy(), IMAGE_SIZES["medium"]
+                        )
+                        medium_content = self._save_image_variant(
+                            medium_img,
+                            original_name,
+                            "medium",
+                            format="WEBP",
+                            quality=85,
+                        )
+                        self.image_medium.save(
+                            medium_content.name, medium_content, save=False
+                        )
+
+                    # Schedule obsolete files for deletion after DB save succeeds
+                    current_names = {
+                        image_field.name,
+                        self.image_webp.name,
+                        self.image_thumbnail.name,
+                        self.image_medium.name,
+                    }
+                    for candidate in [old_image_name, *old_variant_names]:
+                        if candidate and candidate not in current_names:
+                            files_to_delete.append(candidate)
+
+                except Exception as e:
+                    logger.warning(f"Failed to process image: {e}")
+
         super().save(*args, **kwargs)
+
+        if files_to_delete:
+            storage = image_field.storage
+            for file_name in files_to_delete:
+                try:
+                    storage.delete(file_name)
+                except Exception as e:
+                    logger.warning(f"Failed to delete old image {file_name}: {e}")
+
+    @property
+    def full_image_url(self) -> str:
+        """Return WebP full image URL if available, otherwise original image URL."""
+        if self.image_webp:
+            return str(self.image_webp.url)
+        return str(self.get_image_field().url)
 
     @property
     def srcset(self) -> str:
         """Return srcset attribute value for responsive images."""
-        parts = []
+        parts: list[str] = []
+        seen_widths: set[int] = set()
         if self.image_thumbnail:
-            # Calculate width based on thumbnail height ratio
+            thumb_height = (
+                min(self.image_height, IMAGE_SIZES["thumbnail"])
+                if self.image_height
+                else IMAGE_SIZES["thumbnail"]
+            )
             thumb_width = (
-                int(self.image_width * IMAGE_SIZES["thumbnail"] / self.image_height)
+                int(self.image_width * thumb_height / self.image_height)
                 if self.image_height
                 else 400
             )
             parts.append(f"{self.image_thumbnail.url} {thumb_width}w")
+            seen_widths.add(thumb_width)
         if self.image_medium:
+            medium_height = (
+                min(self.image_height, IMAGE_SIZES["medium"])
+                if self.image_height
+                else IMAGE_SIZES["medium"]
+            )
             medium_width = (
-                int(self.image_width * IMAGE_SIZES["medium"] / self.image_height)
+                int(self.image_width * medium_height / self.image_height)
                 if self.image_height
                 else 800
             )
-            parts.append(f"{self.image_medium.url} {medium_width}w")
+            if medium_width not in seen_widths:
+                parts.append(f"{self.image_medium.url} {medium_width}w")
+                seen_widths.add(medium_width)
         if self.image_webp:
-            parts.append(f"{self.image_webp.url} {self.image_width}w")
+            full_width = self.image_width or 1200
+            if full_width not in seen_widths:
+                parts.append(f"{self.image_webp.url} {full_width}w")
         return ", ".join(parts)
 
     @property
     def sizes_attr(self) -> str:
         """Return sizes attribute for responsive images."""
         return "(max-width: 600px) 100vw, (max-width: 1000px) 50vw, 33vw"
+
+    @property
+    def preview_sizes_attr(self) -> str:
+        """Return sizes attribute for 320px-tall horizontal album preview strips."""
+        if self.image_width and self.image_height:
+            preview_width = int(self.image_width * 320 / self.image_height)
+            return f"{preview_width}px"
+        return "480px"
 
     @property
     def aspect_ratio(self) -> float:
@@ -213,10 +364,13 @@ class ImageResizeMixin(models.Model):
         return "800px"
 
 
-class PublishedManager(models.Manager["PublishedModel"]):
+_PublishedT = TypeVar("_PublishedT", bound="PublishedModel")
+
+
+class PublishedManager(models.Manager[_PublishedT]):
     """Manager that returns only published items."""
 
-    def get_queryset(self) -> models.QuerySet["PublishedModel"]:
+    def get_queryset(self) -> models.QuerySet[_PublishedT]:
         return super().get_queryset().filter(published=True)
 
 
@@ -263,7 +417,11 @@ class SlugMixin(models.Model):
             slug = base_slug
             counter = 1
             # Check for existing slugs and add counter suffix if needed
-            while self.__class__.objects.filter(slug=slug).exclude(pk=self.pk).exists():
+            while (
+                self.__class__._default_manager.filter(slug=slug)
+                .exclude(pk=self.pk)
+                .exists()
+            ):
                 counter += 1
                 slug = f"{base_slug}-{counter}"
             self.slug = slug

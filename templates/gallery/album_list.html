@@ -18,10 +18,10 @@
         {% if album.preview_photos %}
         <div class="album-preview">
             {% for photo in album.preview_photos %}
-            <a href="{{ photo.image.url }}" class="preview-photo" data-lightbox data-album="{{ album.slug }}">
+            <a href="{{ photo.full_image_url }}" class="preview-photo" data-lightbox data-album="{{ album.slug }}">
                 <picture>
                     {% if photo.srcset %}
-                    <source type="image/webp" srcset="{{ photo.srcset }}" sizes="{{ photo.sizes_attr }}">
+                    <source type="image/webp" srcset="{{ photo.srcset }}" sizes="{{ photo.preview_sizes_attr }}">
                     {% endif %}
                     <img src="{{ photo.image.url }}" alt="{{ photo.title|default:album.title }}" {% if forloop.parentloop.first and forloop.first %}loading="eager" fetchpriority="high"{% else %}loading="lazy" decoding="async"{% endif %}>
                 </picture>
@@ -40,7 +40,6 @@
 {% else %}
 <div class="entry align-left">
     <div class="contents">
-        <h1>Gallery</h1>
         <p>No albums yet.</p>
     </div>
 </div>

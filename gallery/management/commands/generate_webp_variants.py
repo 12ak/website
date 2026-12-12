@@ -81,8 +81,8 @@ class Command(BaseCommand):
                 continue
 
             try:
-                # Re-save to trigger variant generation
-                photo.save()
+                # Force regeneration of WebP variants and clean old files
+                photo.regenerate_variants()
                 processed += 1
                 self.stdout.write(f"  Generated variants for: {photo}")
             except Exception as e:

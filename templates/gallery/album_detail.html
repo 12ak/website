@@ -4,7 +4,7 @@
 {% block meta_description %}{{ album.description|default:album.title|truncatewords:30 }}{% endblock %}
 {% block og_title %}{{ album.title }}{% endblock %}
 {% block og_description %}{{ album.description|default:album.title|truncatewords:30 }}{% endblock %}
-{% block og_image %}{% if album.cover_image %}<meta property="og:image" content="{{ album.cover_image.url }}" />{% endif %}{% endblock %}
+{% block og_image %}{% if album.cover_image %}<meta property="og:image" content="{{ site_url }}{{ album.cover_image.url }}" />{% elif photos %}<meta property="og:image" content="{{ site_url }}{{ photos.0.image.url }}" />{% endif %}{% endblock %}
 
 {% block content %}
 <div class="entry align-left compact">
@@ -20,7 +20,7 @@
 {% if photos %}
 <div class="posts">
     {% for photo in photos %}
-    <a class="post photo" data-lightbox data-photo-id="{{ photo.id }}" href="{{ photo.image.url }}" style="max-width:{{ photo.max_width_px }};max-height:{{ photo.max_height_px }};width:{{ photo.calc_width }};flex-grow:{{ photo.flex_grow }}">
+    <a class="post photo" data-lightbox data-photo-id="{{ photo.id }}" href="{{ photo.full_image_url }}" style="--photo-max-w:{{ photo.max_width_px }};--photo-max-h:{{ photo.max_height_px }};--photo-w:{{ photo.calc_width }};--photo-grow:{{ photo.flex_grow }}">
         <i style="padding-bottom:{{ photo.padding_bottom_percent }}"></i>
         <picture>
             {% if photo.srcset %}

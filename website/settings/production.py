@@ -2,6 +2,8 @@
 Production-specific Django settings.
 """
 
+import sys
+
 from decouple import config
 
 from .base import *  # noqa: F401, F403
@@ -14,8 +16,15 @@ ALLOWED_HOSTS = config(
     cast=lambda v: [s.strip() for s in v.split(",") if s.strip()],
 )
 
-# Security settings for production
-SECURE_SSL_REDIRECT = True
+_IS_DISTILLING = any(
+    arg in ("distill-local", "distill-publish") for arg in sys.argv
+)
+
+if _IS_DISTILLING and "testserver" not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append("testserver")
+
+# Security settings for production (SSL redirect skipped during static distill)
+SECURE_SSL_REDIRECT = not _IS_DISTILLING
 SECURE_HSTS_SECONDS = 31536000
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 SECURE_HSTS_PRELOAD = True

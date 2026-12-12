@@ -1,5 +1,6 @@
 from django.db import models
 from django.db.models import Count, Prefetch
+from django.db.models.fields.files import FieldFile
 from django.urls import reverse
 
 from core.models import ImageResizeMixin, PublishedModel, SlugMixin, TimeStampedModel
@@ -8,10 +9,12 @@ from core.validators import validate_image_extension
 PREVIEW_PHOTOS_COUNT = 50
 
 
-class AlbumManager(models.Manager):
+class AlbumManager(models.Manager["Album"]):
     """Manager for Album model with common query methods."""
 
-    def published_with_photos(self, homepage_only: bool = False):
+    def published_with_photos(
+        self, homepage_only: bool = False
+    ) -> models.QuerySet["Album"]:
         """Return published albums with at least one photo, with preview photos prefetched."""
         qs = self.filter(published=True)
         if homepage_only:
@@ -45,7 +48,7 @@ class Album(SlugMixin, TimeStampedModel, PublishedModel):
         default=False, db_index=True, help_text="Show this album on the homepage"
     )
 
-    objects = AlbumManager()
+    objects = AlbumManager()  # type: ignore[misc]
 
     class Meta:
         ordering = ["order", "-created_at"]
@@ -81,5 +84,5 @@ class Photo(ImageResizeMixin, models.Model):
     def __str__(self) -> str:
         return self.title if self.title else f"Photo in {self.album.title}"
 
-    def get_image_field(self) -> models.ImageField:
+    def get_image_field(self) -> FieldFile:
         return self.image

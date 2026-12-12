@@ -1,7 +1,18 @@
+from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 
+from core.models import SiteSettings
+
+from .distill import (
+    get_blog_index,
+    get_post_list_pages,
+    get_published_posts,
+    get_tag_pages,
+    get_tags,
+)
 from .models import Post, PostImage, Tag
+from .views import POSTS_PER_PAGE
 
 
 class TagModelTest(TestCase):
@@ -108,3 +119,63 @@ class BlogViewsTest(TestCase):
     def test_posts_by_tag_404_for_nonexistent(self) -> None:
         response = self.client.get(reverse("blog:posts_by_tag", args=["nonexistent"]))
         self.assertEqual(response.status_code, 404)
+
+    def test_post_detail_renders_markdown(self) -> None:
+        md_post = Post.objects.create(
+            title="Markdown Post", content="Hello **world**", published=True
+        )
+        response = self.client.get(reverse("blog:post_detail", args=[md_post.slug]))
+        self.assertContains(response, "<strong>world</strong>")
+
+    def test_blog_disabled_returns_404_and_skips_distill(self) -> None:
+        settings = SiteSettings.load()
+        settings.blog_enabled = False
+        settings.save()
+        cache.clear()
+        try:
+            self.assertEqual(self.client.get(reverse("blog:post_list")).status_code, 404)
+            self.assertEqual(
+                self.client.get(
+                    reverse("blog:post_detail", args=[self.published_post.slug])
+                ).status_code,
+                404,
+            )
+            self.assertEqual(
+                self.client.get(
+                    reverse("blog:posts_by_tag", args=[self.tag.slug])
+                ).status_code,
+                404,
+            )
+            self.assertEqual(list(get_blog_index()), [])
+            self.assertEqual(list(get_published_posts()), [])
+            self.assertEqual(list(get_tags()), [])
+            self.assertEqual(list(get_post_list_pages()), [])
+            self.assertEqual(list(get_tag_pages()), [])
+        finally:
+            settings.blog_enabled = True
+            settings.save()
+            cache.clear()
+
+    def test_blog_distill_and_static_pagination(self) -> None:
+        for i in range(POSTS_PER_PAGE):
+            post = Post.objects.create(
+                title=f"Extra Post {i}", content="Body", published=True
+            )
+            post.tags.add(self.tag)
+
+        self.assertEqual(list(get_blog_index()), [()])
+        self.assertEqual(list(get_post_list_pages()), [(2,)])
+        self.assertEqual(
+            list(get_tag_pages()), [{"slug": self.tag.slug, "page": 2}]
+        )
+
+        page2 = self.client.get(reverse("blog:post_list_page", kwargs={"page": 2}))
+        self.assertEqual(page2.status_code, 200)
+        self.assertContains(page2, reverse("blog:post_list"))
+
+        tag_page2 = self.client.get(
+            reverse(
+                "blog:posts_by_tag_page", kwargs={"slug": self.tag.slug, "page": 2}
+            )
+        )
+        self.assertEqual(tag_page2.status_code, 200)

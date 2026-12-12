@@ -168,6 +168,17 @@ The CI pipeline automatically generates a static site artifact on every push to 
 - **Cache busting**: Static files use hashed filenames in production
 - **Preconnect hints**: Faster loading of external resources
 
+
+## Default Credentials
+
+Username: admin
+Password: admin
+
+Run development server:
+source venv/bin/activate.fish
+python3 manage.py runserver
+
+
 ## License
 
 All rights reserved.

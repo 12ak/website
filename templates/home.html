@@ -7,9 +7,14 @@
 {% if photos %}
 <div class="posts">
     {% for photo in photos %}
-    <a class="post photo" data-lightbox href="{{ photo.image.url }}" style="max-width:{{ photo.max_width_px }};max-height:{{ photo.max_height_px }};width:{{ photo.calc_width }};flex-grow:{{ photo.flex_grow }}">
+    <a class="post photo" data-lightbox href="{{ photo.full_image_url }}" style="--photo-max-w:{{ photo.max_width_px }};--photo-max-h:{{ photo.max_height_px }};--photo-w:{{ photo.calc_width }};--photo-grow:{{ photo.flex_grow }}">
         <i style="padding-bottom:{{ photo.padding_bottom_percent }}"></i>
-        <img src="{{ photo.image.url }}" alt="{{ photo.title|default:photo }}" loading="lazy" decoding="async">
+        <picture>
+            {% if photo.srcset %}
+            <source type="image/webp" srcset="{{ photo.srcset }}" sizes="{{ photo.sizes_attr }}">
+            {% endif %}
+            <img src="{{ photo.image.url }}" alt="{{ photo.title|default:photo }}" {% if forloop.first %}loading="eager" fetchpriority="high"{% else %}loading="lazy" decoding="async"{% endif %}>
+        </picture>
     </a>
     {% endfor %}
 </div>
@@ -23,8 +28,13 @@
         {% if album.preview_photos %}
         <div class="album-preview">
             {% for photo in album.preview_photos %}
-            <a href="{{ photo.image.url }}" class="preview-photo" data-lightbox data-album="{{ album.slug }}">
-                <img src="{{ photo.image.url }}" alt="{{ photo.title|default:album.title }}" loading="lazy" decoding="async">
+            <a href="{{ photo.full_image_url }}" class="preview-photo" data-lightbox data-album="{{ album.slug }}">
+                <picture>
+                    {% if photo.srcset %}
+                    <source type="image/webp" srcset="{{ photo.srcset }}" sizes="{{ photo.preview_sizes_attr }}">
+                    {% endif %}
+                    <img src="{{ photo.image.url }}" alt="{{ photo.title|default:album.title }}" {% if not photos and forloop.parentloop.first and forloop.first %}loading="eager" fetchpriority="high"{% else %}loading="lazy" decoding="async"{% endif %}>
+                </picture>
             </a>
             {% endfor %}
         </div>
@@ -37,7 +47,7 @@
 {% if recent_posts %}
 <div class="entry align-left compact">
     <div class="contents">
-        <h1><a href="{% url 'blog:post_list' %}" style="text-decoration: none;">Latest Posts</a></h1>
+        <h1><a href="{% url 'blog:post_list' %}">Latest Posts</a></h1>
         {% for post in recent_posts %}
         {% include "blog/_post_card.html" with post=post show_tags=False %}
         {% endfor %}

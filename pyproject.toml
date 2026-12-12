@@ -1,0 +1,25 @@
+[tool.mypy]
+python_version = "3.12"
+plugins = ["mypy_django_plugin.main"]
+ignore_missing_imports = true
+exclude = [
+    "^venv/",
+    "/migrations/",
+    "^dist/",
+    "^staticfiles/",
+]
+
+[tool.django-stubs]
+django_settings_module = "website.settings"
+
+[[tool.mypy.overrides]]
+module = ["markdown", "markdown.*"]
+ignore_missing_imports = true
+
+[tool.ruff]
+exclude = [
+    "venv",
+    "dist",
+    "staticfiles",
+    "*/migrations/*",
+]

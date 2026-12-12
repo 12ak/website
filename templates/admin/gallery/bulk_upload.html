@@ -6,12 +6,17 @@
 
 <form method="post" enctype="multipart/form-data">
     {% csrf_token %}
+    {% if form.errors %}
+    <p class="errornote">Please correct the errors below.</p>
+    {% endif %}
     <fieldset class="module aligned">
         <div class="form-row">
+            {{ form.album.errors }}
             <label for="id_album">Album:</label>
             {{ form.album }}
         </div>
         <div class="form-row">
+            {{ form.images.errors }}
             <label for="id_images">Images:</label>
             {{ form.images }}
             <p class="help">{{ form.images.help_text }}</p>

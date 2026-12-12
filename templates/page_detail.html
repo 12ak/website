@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 {% load markdown_extras %}
-{% block title %}{{ page.title }}{% endblock %}
+{% block title %}{{ page.title }} - Luke Blackman{% endblock %}
+{% block meta_description %}{{ page.content|striptags|truncatewords:30 }}{% endblock %}
+{% block og_title %}{{ page.title }} - Luke Blackman{% endblock %}
+{% block og_description %}{{ page.content|striptags|truncatewords:30 }}{% endblock %}
 {% block content %}
 <div class="entry align-left">
     <div class="contents">

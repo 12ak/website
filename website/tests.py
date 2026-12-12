@@ -1,8 +1,11 @@
-from django.core.cache import cache
-from django.test import RequestFactory, TestCase
+import tempfile
 
-from blog.models import Post
+from django.core.cache import cache
+from django.test import RequestFactory, TestCase, override_settings
+
+from blog.models import Post, Tag
 from core.models import SiteSettings
+from core.tests import make_test_image
 from gallery.models import Album, Photo
 from pages.models import Page
 
@@ -12,6 +15,9 @@ from .distill import get_all_pages
 
 class HomeViewTest(TestCase):
     def setUp(self) -> None:
+        self._tmpdir = tempfile.TemporaryDirectory()
+        self._override = override_settings(MEDIA_ROOT=self._tmpdir.name)
+        self._override.enable()
         # Pages may already exist from data migration, so use get_or_create
         Page.objects.get_or_create(
             slug="about", defaults={"title": "About", "content": "About content"}
@@ -19,6 +25,10 @@ class HomeViewTest(TestCase):
         Page.objects.get_or_create(
             slug="contact", defaults={"title": "Contact", "content": "Contact content"}
         )
+
+    def tearDown(self) -> None:
+        self._override.disable()
+        self._tmpdir.cleanup()
 
     def test_home_view(self) -> None:
         response = self.client.get("/")
@@ -29,15 +39,21 @@ class HomeViewTest(TestCase):
         response = self.client.get("/")
         self.assertContains(response, "Test Post")
 
-    def test_home_shows_photos(self) -> None:
+    def test_home_shows_photos_with_webp_picture(self) -> None:
         # Home page shows photos from the "portfolio" album
         album = Album.objects.create(
             title="Portfolio", slug="portfolio", published=True
         )
-        Photo.objects.create(album=album, title="Test Photo", image="test.jpg")
+        Photo.objects.create(
+            album=album,
+            title="Test Photo",
+            image=make_test_image("portfolio.jpg", size=(600, 400)),
+        )
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "test.jpg")
+        self.assertContains(response, "<picture>")
+        self.assertContains(response, 'type="image/webp"')
+        self.assertContains(response, "--photo-w:")
 
     def test_home_hides_posts_when_blog_disabled(self) -> None:
         Post.objects.create(title="Hidden Post", content="Content", published=True)
@@ -72,10 +88,11 @@ class ContextProcessorTest(TestCase):
         cache.clear()
 
     def test_feature_flags_includes_blog_enabled(self) -> None:
-        """feature_flags should include blog_enabled in context."""
+        """feature_flags should include blog_enabled and site_url in context."""
         request = self.factory.get("/")
         context = feature_flags(request)
         self.assertIn("blog_enabled", context)
+        self.assertIn("site_url", context)
 
     def test_feature_flags_reflects_settings(self) -> None:
         """feature_flags should reflect current SiteSettings."""
@@ -87,6 +104,18 @@ class ContextProcessorTest(TestCase):
         request = self.factory.get("/")
         context = feature_flags(request)
         self.assertFalse(context["blog_enabled"])
+
+    @override_settings(DEBUG=True, GOOGLE_ANALYTICS_ID="G-TEST123")
+    def test_google_analytics_disabled_in_debug(self) -> None:
+        request = self.factory.get("/")
+        context = feature_flags(request)
+        self.assertEqual(context["google_analytics_id"], "")
+
+    @override_settings(DEBUG=False, GOOGLE_ANALYTICS_ID="G-TEST123")
+    def test_google_analytics_enabled_in_production(self) -> None:
+        request = self.factory.get("/")
+        context = feature_flags(request)
+        self.assertEqual(context["google_analytics_id"], "G-TEST123")
 
 
 class DistillTest(TestCase):
@@ -109,10 +138,59 @@ class DistillTest(TestCase):
         self.assertEqual(slugs, [])
 
 
+class SEORoutesTest(TestCase):
+    """Tests for robots.txt, sitemap.xml, and static 404.html."""
+
+    def setUp(self) -> None:
+        cache.clear()
+        self.album = Album.objects.create(title="Published Album", published=True)
+        self.draft_album = Album.objects.create(title="Draft Album", published=False)
+        self.post = Post.objects.create(
+            title="Published Post", content="Body", published=True
+        )
+        self.tag = Tag.objects.create(name="Travel")
+        self.post.tags.add(self.tag)
+
+    def tearDown(self) -> None:
+        cache.clear()
+
+    def test_robots_txt(self) -> None:
+        response = self.client.get("/robots.txt")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "text/plain; charset=utf-8")
+        self.assertContains(response, "User-agent: *")
+        self.assertContains(response, "Sitemap:")
+
+    def test_sitemap_xml_respects_blog_flag(self) -> None:
+        response = self.client.get("/sitemap.xml")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/xml; charset=utf-8")
+        self.assertContains(response, self.album.get_absolute_url())
+        self.assertNotContains(response, self.draft_album.get_absolute_url())
+        self.assertContains(response, self.post.get_absolute_url())
+
+        settings = SiteSettings.load()
+        settings.blog_enabled = False
+        settings.save()
+        cache.clear()
+
+        response_disabled = self.client.get("/sitemap.xml")
+        self.assertNotContains(response_disabled, self.post.get_absolute_url())
+        self.assertNotContains(response_disabled, "/blog/")
+
+    def test_static_404_page(self) -> None:
+        response = self.client.get("/404.html")
+        self.assertEqual(response.status_code, 404)
+        self.assertContains(response, "Page Not Found", status_code=404)
+
+
 class RSSFeedTest(TestCase):
     """Tests for the site-wide RSS feed."""
 
     def setUp(self) -> None:
+        self._tmpdir = tempfile.TemporaryDirectory()
+        self._override = override_settings(MEDIA_ROOT=self._tmpdir.name)
+        self._override.enable()
         cache.clear()
         self.post = Post.objects.create(
             title="Test Post",
@@ -126,10 +204,12 @@ class RSSFeedTest(TestCase):
             published=True,
         )
         # Albums need at least one photo to appear in the feed
-        Photo.objects.create(album=self.album, image="test.jpg")
+        Photo.objects.create(album=self.album, image=make_test_image("feed.jpg"))
 
     def tearDown(self) -> None:
         cache.clear()
+        self._override.disable()
+        self._tmpdir.cleanup()
 
     def test_feed_returns_200(self) -> None:
         response = self.client.get("/feed/")
@@ -155,7 +235,7 @@ class RSSFeedTest(TestCase):
 
     def test_feed_excludes_draft_albums(self) -> None:
         draft = Album.objects.create(title="Draft Album", published=False)
-        Photo.objects.create(album=draft, image="test.jpg")
+        Photo.objects.create(album=draft, image=make_test_image("draft_feed.jpg"))
         response = self.client.get("/feed/")
         self.assertContains(response, "Test Album")
         self.assertNotContains(response, "Draft Album")

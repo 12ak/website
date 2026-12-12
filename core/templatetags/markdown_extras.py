@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING, Any
 
 import markdown
 from django import template
+from django.utils.html import escape
 from django.utils.safestring import SafeString, mark_safe
 
 if TYPE_CHECKING:
@@ -38,10 +39,23 @@ def markdownify_with_photos(text: str | None, page: "Page") -> SafeString | str:
             scale = match.group(2)  # Optional scale percentage
             if 0 <= index < len(photos):
                 photo = photos[index]
-                style = ""
-                if scale:
-                    style = f' style="max-width:{scale}%"'
-                return f'<img src="{photo.image.url}" alt="{photo.title or ""}" class="content-photo" loading="lazy" decoding="async"{style}>'
+                style = f' style="max-width:{int(scale)}%"' if scale else ""
+                alt_text = escape(photo.title or "")
+                img_url = escape(photo.image.url)
+                img_tag = (
+                    f'<img src="{img_url}" alt="{alt_text}" '
+                    f'class="content-photo" loading="lazy" decoding="async"{style}>'
+                )
+                if photo.srcset:
+                    srcset = escape(photo.srcset)
+                    sizes = escape(photo.sizes_attr)
+                    return (
+                        f"<picture>"
+                        f'<source type="image/webp" srcset="{srcset}" sizes="{sizes}">'
+                        f"{img_tag}"
+                        f"</picture>"
+                    )
+                return img_tag
         except (ValueError, IndexError):
             pass
         return match.group(0)  # Return original if not found

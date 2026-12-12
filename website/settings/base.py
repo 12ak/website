@@ -124,8 +124,11 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 DISTILL_DIR = BASE_DIR / "dist"
 
-# Site URL for RSS feed and absolute URLs
-SITE_URL = "https://lukeblackman.com"
+# Site URL for RSS feed, sitemap, and absolute URLs
+SITE_URL = config("SITE_URL", default="https://lukeblackman.com").rstrip("/")
+
+# Google Analytics measurement ID (disabled when DEBUG=True)
+GOOGLE_ANALYTICS_ID = config("GOOGLE_ANALYTICS_ID", default="G-47GTWN9S5M")
 
 # Base logging configuration (overridden in dev/prod for levels and formatters)
 LOGGING = {

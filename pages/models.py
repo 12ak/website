@@ -1,4 +1,5 @@
 from django.db import models
+from django.db.models.fields.files import FieldFile
 from django.urls import reverse
 
 from core.models import ImageResizeMixin, TimeStampedModel
@@ -34,5 +35,5 @@ class PagePhoto(ImageResizeMixin, models.Model):
     def __str__(self) -> str:
         return self.title if self.title else f"Photo on {self.page.title}"
 
-    def get_image_field(self) -> models.ImageField:
+    def get_image_field(self) -> FieldFile:
         return self.image

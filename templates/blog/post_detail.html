@@ -1,18 +1,19 @@
 {% extends "base.html" %}
+{% load markdown_extras %}
 
 {% block title %}{{ post.title }} - Blog - Luke Blackman{% endblock %}
 {% block meta_description %}{{ post.excerpt|default:post.content|truncatewords:30 }}{% endblock %}
 {% block og_type %}article{% endblock %}
 {% block og_title %}{{ post.title }}{% endblock %}
 {% block og_description %}{{ post.excerpt|default:post.content|truncatewords:30 }}{% endblock %}
-{% block og_image %}{% if post.featured_image %}<meta property="og:image" content="{{ post.featured_image.url }}" />{% endif %}{% endblock %}
+{% block og_image %}{% if post.featured_image %}<meta property="og:image" content="{{ site_url }}{{ post.featured_image.url }}" />{% endif %}{% endblock %}
 
 {% block content %}
 <div class="entry align-left">
     <div class="contents">
         <a href="{% url 'blog:post_list' %}" class="back-link">&larr; All Posts</a>
         <h1>{{ post.title }}</h1>
-        <p class="meta" style="color: rgba(0, 0, 0, 0.4); font-size: 0.875em">
+        <p class="meta">
             {{ post.created_at|date:"F j, Y" }}
         </p>
 
@@ -21,8 +22,8 @@
             src="{{ post.featured_image.url }}"
             alt="{{ post.title }}"
             class="featured-image"
-            loading="lazy"
-            decoding="async"
+            loading="eager"
+            fetchpriority="high"
         />
         {% endif %}
         {% if post.tags.all %}
@@ -33,7 +34,7 @@
         </p>
         {% endif %}
 
-        <div class="post-content">{{ post.content|linebreaks }}</div>
+        <div class="post-content">{{ post.content|markdownify }}</div>
 
         {% if post.images.all %}
         <div class="post-images">

@@ -1,11 +1,43 @@
+from io import BytesIO, StringIO
+from pathlib import Path
+import tempfile
+
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
-from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
+from django.test import TestCase, override_settings
+from PIL import Image
 
 from blog.models import Post
+from core.templatetags.markdown_extras import (
+    markdownify,
+    markdownify_with_photos,
+    truncatewords_no_ellipsis,
+)
+from gallery.models import Album, Photo
+from pages.models import Page, PagePhoto
 
 from .models import SiteSettings
 from .validators import validate_image_extension
+
+
+def make_test_image(
+    name: str = "test.jpg",
+    size: tuple[int, int] = (200, 100),
+    color: str = "red",
+    exif_orientation: int | None = None,
+) -> SimpleUploadedFile:
+    """Create a real in-memory JPEG image for tests."""
+    buf = BytesIO()
+    img = Image.new("RGB", size, color=color)
+    save_kwargs: dict[str, object] = {"format": "JPEG"}
+    if exif_orientation is not None:
+        exif = img.getexif()
+        exif[274] = exif_orientation  # Orientation tag
+        save_kwargs["exif"] = exif.tobytes()
+    img.save(buf, **save_kwargs)  # type: ignore[arg-type]
+    return SimpleUploadedFile(name, buf.getvalue(), content_type="image/jpeg")
 
 
 class SlugMixinTest(TestCase):
@@ -108,7 +140,9 @@ class SiteSettingsTest(TestCase):
         settings2.save()
 
         self.assertEqual(SiteSettings.objects.count(), 1)
-        self.assertFalse(SiteSettings.objects.first().blog_enabled)
+        stored = SiteSettings.objects.first()
+        assert stored is not None
+        self.assertFalse(stored.blog_enabled)
 
     def test_save_clears_cache(self) -> None:
         """Saving settings should clear the cache."""
@@ -143,13 +177,6 @@ class SiteSettingsTest(TestCase):
         self.assertEqual(str(settings), "Site Settings")
 
 
-class MockFile:
-    """Mock file object for testing validators."""
-
-    def __init__(self, name: str) -> None:
-        self.name = name
-
-
 class ImageExtensionValidatorTest(TestCase):
     """Tests for the image extension validator."""
 
@@ -158,7 +185,7 @@ class ImageExtensionValidatorTest(TestCase):
         valid_files = ["image.jpg", "photo.jpeg", "pic.png", "anim.gif", "modern.webp"]
         for filename in valid_files:
             try:
-                validate_image_extension(MockFile(filename))
+                validate_image_extension(SimpleUploadedFile(filename, b""))
             except ValidationError:
                 self.fail(f"Validation failed for valid extension: {filename}")
 
@@ -167,12 +194,168 @@ class ImageExtensionValidatorTest(TestCase):
         invalid_files = ["doc.pdf", "script.js", "style.css", "data.txt"]
         for filename in invalid_files:
             with self.assertRaises(ValidationError):
-                validate_image_extension(MockFile(filename))
+                validate_image_extension(SimpleUploadedFile(filename, b""))
 
     def test_case_insensitive(self) -> None:
         """Validator should be case-insensitive."""
         try:
-            validate_image_extension(MockFile("image.JPG"))
-            validate_image_extension(MockFile("image.PNG"))
+            validate_image_extension(SimpleUploadedFile("image.JPG", b""))
+            validate_image_extension(SimpleUploadedFile("image.PNG", b""))
         except ValidationError:
             self.fail("Validation failed for uppercase extension")
+
+
+class ImageResizeMixinTest(TestCase):
+    """Tests for ImageResizeMixin resizing, EXIF, WebP, and file cleanup."""
+
+    def setUp(self) -> None:
+        self._tmpdir = tempfile.TemporaryDirectory()
+        self._override = override_settings(MEDIA_ROOT=self._tmpdir.name)
+        self._override.enable()
+        self.album = Album.objects.create(title="Test Album", published=True)
+
+    def tearDown(self) -> None:
+        self._override.disable()
+        self._tmpdir.cleanup()
+
+    def _media_files(self) -> set[str]:
+        root = Path(self._tmpdir.name)
+        return {
+            p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()
+        }
+
+    def test_oversized_image_is_resized_and_generates_webp_variants(self) -> None:
+        photo = Photo.objects.create(
+            album=self.album,
+            image=make_test_image("tall.jpg", size=(1500, 2400)),
+        )
+        self.assertEqual(photo.image_height, 1200)
+        self.assertEqual(photo.image_width, 750)
+        self.assertTrue(bool(photo.image_webp))
+        self.assertTrue(bool(photo.image_medium))
+        self.assertTrue(bool(photo.image_thumbnail))
+        self.assertIn("250w", photo.srcset)
+        self.assertIn("500w", photo.srcset)
+        self.assertIn("750w", photo.srcset)
+        # Exactly 4 files on disk (original resized + 3 WebP variants), zero orphans
+        self.assertEqual(len(self._media_files()), 4)
+
+    def test_exif_orientation_is_transposed(self) -> None:
+        # 400x200 image with EXIF Orientation=6 (90° CW) becomes 200x400
+        photo = Photo.objects.create(
+            album=self.album,
+            image=make_test_image("rotated.jpg", size=(400, 200), exif_orientation=6),
+        )
+        self.assertEqual(photo.image_width, 200)
+        self.assertEqual(photo.image_height, 400)
+
+    def test_saving_metadata_does_not_create_duplicate_files(self) -> None:
+        photo = Photo.objects.create(
+            album=self.album,
+            image=make_test_image("stable.jpg", size=(600, 900)),
+        )
+        before_files = self._media_files()
+        before_webp = photo.image_webp.name
+
+        photo.title = "Updated Title"
+        photo.order = 10
+        photo.save()
+
+        self.assertEqual(photo.image_webp.name, before_webp)
+        self.assertEqual(self._media_files(), before_files)
+
+    def test_regenerate_variants_cleans_up_previous_files(self) -> None:
+        photo = Photo.objects.create(
+            album=self.album,
+            image=make_test_image("regen.jpg", size=(600, 900)),
+        )
+        self.assertEqual(len(self._media_files()), 4)
+
+        photo.regenerate_variants()
+        self.assertEqual(len(self._media_files()), 4)
+
+    def test_delete_removes_all_files_from_disk(self) -> None:
+        photo = Photo.objects.create(
+            album=self.album,
+            image=make_test_image("delete_me.jpg", size=(600, 900)),
+        )
+        self.assertEqual(len(self._media_files()), 4)
+
+        photo.delete()
+        self.assertEqual(self._media_files(), set())
+
+    def test_small_image_srcset_deduplicates_widths(self) -> None:
+        photo = Photo.objects.create(
+            album=self.album,
+            image=make_test_image("small.jpg", size=(300, 200)),
+        )
+        # All variants have height <= 200 so width is 300w only once
+        self.assertEqual(photo.srcset.count("300w"), 1)
+
+
+class MarkdownExtrasTest(TestCase):
+    """Tests for markdown template filters."""
+
+    def setUp(self) -> None:
+        self._tmpdir = tempfile.TemporaryDirectory()
+        self._override = override_settings(MEDIA_ROOT=self._tmpdir.name)
+        self._override.enable()
+
+    def tearDown(self) -> None:
+        self._override.disable()
+        self._tmpdir.cleanup()
+
+    def test_markdownify(self) -> None:
+        self.assertEqual(markdownify(None), "")
+        self.assertIn("<strong>bold</strong>", str(markdownify("**bold**")))
+
+    def test_markdownify_with_photos_escapes_alt_and_uses_picture(self) -> None:
+        page = Page.objects.create(title="About", slug="about-md", content="")
+        PagePhoto.objects.create(
+            page=page,
+            title='Quote "Test" <tag>',
+            image=make_test_image("about.jpg", size=(600, 400)),
+        )
+        rendered = str(markdownify_with_photos("Hello\n\n[photo:1:50%]\n[photo:9]", page))
+        self.assertIn("<picture>", rendered)
+        self.assertIn('type="image/webp"', rendered)
+        self.assertIn('style="max-width:50%"', rendered)
+        self.assertIn("Quote &quot;Test&quot; &lt;tag&gt;", rendered)
+        self.assertIn("[photo:9]", rendered)
+
+    def test_truncatewords_no_ellipsis(self) -> None:
+        self.assertEqual(truncatewords_no_ellipsis(None, 5), "")
+        self.assertEqual(truncatewords_no_ellipsis("one two three four", 2), "one two")
+        self.assertEqual(truncatewords_no_ellipsis("one two", 5), "one two")
+        self.assertEqual(truncatewords_no_ellipsis("one two", "bad"), "one two")
+
+
+class CleanOrphanedMediaCommandTest(TestCase):
+    """Tests for the clean_orphaned_media management command."""
+
+    def setUp(self) -> None:
+        self._tmpdir = tempfile.TemporaryDirectory()
+        self._override = override_settings(MEDIA_ROOT=self._tmpdir.name)
+        self._override.enable()
+
+    def tearDown(self) -> None:
+        self._override.disable()
+        self._tmpdir.cleanup()
+
+    def test_dry_run_and_delete(self) -> None:
+        album = Album.objects.create(title="Album", published=True)
+        Photo.objects.create(album=album, image=make_test_image("kept.jpg"))
+
+        orphan = Path(self._tmpdir.name) / "gallery" / "photos" / "orphan.jpg"
+        orphan.parent.mkdir(parents=True, exist_ok=True)
+        orphan.write_bytes(b"orphaned-data")
+
+        stdout = StringIO()
+        call_command("clean_orphaned_media", stdout=stdout)
+        self.assertIn("Dry run", stdout.getvalue())
+        self.assertTrue(orphan.exists())
+
+        stdout2 = StringIO()
+        call_command("clean_orphaned_media", "--delete", stdout=stdout2)
+        self.assertIn("Deleted 1 orphaned", stdout2.getvalue())
+        self.assertFalse(orphan.exists())
