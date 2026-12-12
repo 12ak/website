@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from collections.abc import Iterable
 from typing import Any
 
@@ -21,7 +23,7 @@ def regenerate_photos_webp(
         try:
             photo.regenerate_variants()
             processed += 1
-        except Exception as e:
+        except (OSError, ValueError) as e:
             errors += 1
             modeladmin.message_user(
                 request,

@@ -1,6 +1,6 @@
+import tempfile
 from io import BytesIO, StringIO
 from pathlib import Path
-import tempfile
 
 from django.core.cache import cache
 from django.core.exceptions import ValidationError

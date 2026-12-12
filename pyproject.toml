@@ -23,3 +23,7 @@ exclude = [
     "staticfiles",
     "*/migrations/*",
 ]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "BLE", "RUF"]
+ignore = ["RUF012"]

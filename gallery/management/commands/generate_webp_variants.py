@@ -85,7 +85,7 @@ class Command(BaseCommand):
                 photo.regenerate_variants()
                 processed += 1
                 self.stdout.write(f"  Generated variants for: {photo}")
-            except Exception as e:
+            except (OSError, ValueError) as e:
                 errors += 1
                 self.stderr.write(self.style.ERROR(f"  Error processing {photo}: {e}"))
 

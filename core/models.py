@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import logging
 import os
 from io import BytesIO
@@ -37,7 +39,7 @@ def delete_image_files_on_delete(
         if field and field.name:
             try:
                 storage.delete(field.name)
-            except Exception as e:
+            except OSError as e:
                 logger.warning(f"Failed to delete image file {field.name}: {e}")
 
 
@@ -84,8 +86,8 @@ class ImageResizeMixin(models.Model):
         suffix: str,
         format: str = "JPEG",
         quality: int = 85,
-    ) -> ContentFile[bytes]:
-        """Save an image variant and return ContentFile."""
+    ) -> tuple[str, ContentFile[bytes]]:
+        """Save an image variant and return (filename, ContentFile)."""
         buffer = BytesIO()
         # Convert to RGB if saving as JPEG (handles RGBA images)
         if format == "JPEG" and img.mode in ("RGBA", "P"):
@@ -103,7 +105,7 @@ class ImageResizeMixin(models.Model):
         ext = "webp" if format == "WEBP" else "jpg"
         new_name = f"{base_name}_{suffix}.{ext}"
 
-        return ContentFile(buffer.read(), name=new_name)
+        return new_name, ContentFile(buffer.read(), name=new_name)
 
     def _get_existing_file_names(self) -> dict[str, str]:
         """Fetch stored file names from DB for an existing instance."""
@@ -208,38 +210,32 @@ class ImageResizeMixin(models.Model):
                         self.image_height = img.height
 
                         # Generate WebP version of full-size image
-                        webp_content = self._save_image_variant(
+                        webp_name, webp_content = self._save_image_variant(
                             img, original_name, "full", format="WEBP", quality=85
                         )
-                        self.image_webp.save(
-                            webp_content.name, webp_content, save=False
-                        )
+                        self.image_webp.save(webp_name, webp_content, save=False)
 
                         # Generate thumbnail (400px height)
                         thumb_img, _, _ = self._resize_image(
                             img.copy(), IMAGE_SIZES["thumbnail"]
                         )
-                        thumb_content = self._save_image_variant(
+                        thumb_name, thumb_content = self._save_image_variant(
                             thumb_img, original_name, "thumb", format="WEBP", quality=80
                         )
-                        self.image_thumbnail.save(
-                            thumb_content.name, thumb_content, save=False
-                        )
+                        self.image_thumbnail.save(thumb_name, thumb_content, save=False)
 
                         # Generate medium size (800px height)
                         medium_img, _, _ = self._resize_image(
                             img.copy(), IMAGE_SIZES["medium"]
                         )
-                        medium_content = self._save_image_variant(
+                        medium_name, medium_content = self._save_image_variant(
                             medium_img,
                             original_name,
                             "medium",
                             format="WEBP",
                             quality=85,
                         )
-                        self.image_medium.save(
-                            medium_content.name, medium_content, save=False
-                        )
+                        self.image_medium.save(medium_name, medium_content, save=False)
 
                     # Schedule obsolete files for deletion after DB save succeeds
                     current_names = {
@@ -252,7 +248,7 @@ class ImageResizeMixin(models.Model):
                         if candidate and candidate not in current_names:
                             files_to_delete.append(candidate)
 
-                except Exception as e:
+                except (OSError, ValueError) as e:
                     logger.warning(f"Failed to process image: {e}")
 
         super().save(*args, **kwargs)
@@ -262,7 +258,7 @@ class ImageResizeMixin(models.Model):
             for file_name in files_to_delete:
                 try:
                     storage.delete(file_name)
-                except Exception as e:
+                except OSError as e:
                     logger.warning(f"Failed to delete old image {file_name}: {e}")
 
     @property

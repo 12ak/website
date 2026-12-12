@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from django.contrib import admin
 
 from core.admin import ImagePreviewMixin, generate_webp_variants_action

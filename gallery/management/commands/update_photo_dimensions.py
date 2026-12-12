@@ -24,7 +24,7 @@ class Command(BaseCommand):
                 self.stdout.write(
                     f"Updated {photo}: {photo.image_width}x{photo.image_height}"
                 )
-            except Exception as e:
+            except (OSError, ValueError) as e:
                 self.stderr.write(f"Error processing {photo}: {e}")
 
         self.stdout.write(self.style.SUCCESS(f"Successfully updated {count} photo(s)"))

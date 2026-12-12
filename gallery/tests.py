@@ -1,5 +1,5 @@
-from io import StringIO
 import tempfile
+from io import StringIO
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
